@@ -7,10 +7,10 @@
 | Движок | Godot 4.x, минимум 4.4 (`config/features=("4.4", "Mobile")`), GDScript |
 | Рендерер | `mobile`, постоянное освещение-заглушка |
 | Ориентация | портрет, viewport 720×1280, stretch `canvas_items` / `expand` |
-| Пакет | `com.livingforest.app`, версия `0.1.0` (versionCode 1) |
+| Пакет | `com.livingforest.app`, версия `0.2.0` (versionCode 2; обновление поверх 0.1.0 без удаления) |
 | Архитектуры | `arm64-v8a`, `x86_64` (эмулятор) |
 | Экспорт | preset `Android Debug`, `gradle_build/use_gradle_build=true` (Gradle + Android plugin v2 `LivingForestAndroid`) |
-| Разрешения | `POST_NOTIFICATIONS` (runtime), `SCHEDULE_EXACT_ALARM` (special access, без `USE_EXACT_ALARM`); интернет и wake lock отключены |
+| Разрешения | `POST_NOTIFICATIONS` (runtime), `SCHEDULE_EXACT_ALARM` (special access, без `USE_EXACT_ALARM`), `INTERNET` (только проверка/загрузка обновлений с GitHub), `REQUEST_INSTALL_PACKAGES` (системный установщик обновления); storage/ACCESS_NETWORK_STATE/wake lock отключены |
 | Подпись | debug keystore; ключи и пароли не хранятся в репозитории |
 
 Локальный тулчейн подтверждён 2026-12-28: CheckOnly, headless smoke test и экспорт debug APK выполнены (см. `reports/001-foundation.md`).
