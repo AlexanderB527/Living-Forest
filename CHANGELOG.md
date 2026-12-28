@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.0] — 2026-12-29 (автообновление APK без удаления приложения)
+
+- `versionName=0.2.0`, `versionCode=2` (обновление поверх 0.1.0 с той же debug-подписью и package `com.livingforest.app`, данные сохраняются — удалять приложение не нужно).
+- Новый `src/controllers/update_controller.gd`: автоматическая проверка публичного GitHub Release `AlexanderB527/Living-Forest` (`/releases/latest`) при запуске, сравнение SemVer, выбор APK-ассета (`digest` sha256), загрузка в `user://updates/`, проверка размера и SHA-256, состояния `checking/available/up_to_date/downloading/ready/permission_required/installing/error`.
+- `src/android/android_bridge.gd` + Kotlin plugin v2: `canRequestPackageInstalls`, `openInstallPermissionSettings`, `installUpdate` — установка скачанного APK через системный установщик Android (`ACTION_VIEW`, `FileProvider` Godot `${applicationId}.fileprovider`, `FLAG_GRANT_READ_URI_PERMISSION`), in-place обновление с сохранением данных; при необходимости открывается настройка «Установка неизвестных приложений» для Living Forest.
+- UI: секция «Обновления» в настройках (текущая версия, «Проверить обновления», статус, прогресс загрузки, кнопки «Скачать и установить» / «Установить обновление» / «Разрешить установку»), баннер «Обновить · vX.Y.Z» на главной при наличии новой версии, ведущий в настройки; `About` обновлён (сеть только для обновлений).
+- Разрешения: добавлены `INTERNET` (только проверка/загрузка обновлений с GitHub) и `REQUEST_INSTALL_PACKAGES` (установка обновления системным установщиком); по-прежнему нет storage/ACCESS_NETWORK_STATE. `export_presets.cfg`: `permissions/internet=true`, `version/code=2`, `version/name="0.2.0"`.
+- Тесты: unit 164 897 PASS (включая `tests/unit/test_update_controller.gd`: SemVer, разбор релиза/ассета/digest, ошибки, SHA-256, no-bridge fallback), acceptance 45 PASS / 0 FAIL / 3 BLOCKED (O01 обновлён под сеть только для автообновления), smoke PASS, UI 104 / diorama 84 / stats-settings 165 PASS.
+- APK `v0.2.0`: `living-forest-debug-0.2.0.apk`, **168 803 357 байт**, SHA-256 `062DA0BC3F1582AD7FDC4B93DDF8A3A2118E48307654F67D28D9EBC1C58536B9`, debug-подпись v2 (тот же сертификат `7ec1c73f…`), package `com.livingforest.app` 0.2.0 (versionCode 2), permissions `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `INTERNET`, `REQUEST_INSTALL_PACKAGES`.
+- Релиз: `https://github.com/AlexanderB527/Living-Forest/releases/tag/v0.2.0` (репозиторий переведён в public для автообновления без токена в приложении).
+
 ## [0.1.0] — 2026-12-29 (этапы 001–007 + финальная визуальная доработка)
 
 Релиз `v0.1.0`: `https://github.com/AlexanderB527/Living-Forest/releases/tag/v0.1.0` (правила версионирования и публикации — `docs/RELEASES.md`). Финальный APK — `living-forest-debug-0.1.0.apk` (`build/living-forest-debug.apk`): **168 737 591 байт**, SHA-256 `A9D955D5B041E74ABAF602AAE6C1F0AB7CF8723E0E5825B26C5909438262B031`, debug-подпись v2, package `com.livingforest.app` 0.1.0 (versionCode 1), только `POST_NOTIFICATIONS` + `SCHEDULE_EXACT_ALARM` (без INTERNET/storage).

@@ -1,6 +1,6 @@
 # Релизы и версионирование APK
 
-Репозиторий: `https://github.com/AlexanderB527/Living-Forest` (ветка по умолчанию `main`).
+Репозиторий: `https://github.com/AlexanderB527/Living-Forest` (ветка по умолчанию `main`, **public** — необходимо для автообновления без встроенного токена).
 Правила ниже обязательны для каждого релиза APK.
 
 ## Схема версий
@@ -24,7 +24,7 @@
   2. **Ограничения и известные проблемы** (что не проверено/не входит);
   3. размер APK в байтах и SHA-256;
   4. `versionName`/`versionCode`, package, `minSdk`/`targetSdk`;
-  5. пометка, что APK **debug** (debug-подпись), и что разрешения — только `POST_NOTIFICATIONS` + `SCHEDULE_EXACT_ALARM`, без `INTERNET`/storage.
+  5. пометка, что APK **debug** (debug-подпись), и разрешения: `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `INTERNET` (только проверка/загрузка обновлений с GitHub), `REQUEST_INSTALL_PACKAGES` (установка обновления системным установщиком); без storage/`ACCESS_NETWORK_STATE`.
 
 ## Сборка
 
@@ -49,11 +49,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\build-android.ps1
 & .\.tools\android-sdk\build-tools\34.0.0\aapt2.exe dump permissions build\living-forest-debug.apk
 & .\.tools\android-sdk\build-tools\34.0.0\aapt2.exe dump badging build\living-forest-debug.apk | Select-String "package:|sdkVersion|targetSdkVersion"
 
-# Headless-приёмка (включает O01-apk: проверка манифеста APK без INTERNET/storage)
+# Headless-приёмка (включает O01-apk: сеть/установка только для автообновления, без storage)
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\test-acceptance.ps1
 ```
 
-Ожидаемо: `apksigner verify` — `Verifies` (APK Signature Scheme v2); `aapt2 dump permissions` — только `POST_NOTIFICATIONS` и `SCHEDULE_EXACT_ALARM` (нет `INTERNET`, `ACCESS_NETWORK_STATE`, storage); `package: name='com.livingforest.app' versionCode='N' versionName='X.Y.Z'`; `sdkVersion:'24'`, `targetSdkVersion:'34'`. Headless-приёмка на релизной сборке — без FAIL (часть Android/device-пунктов остаётся BLOCKED без реального устройства).
+Ожидаемо: `apksigner verify` — `Verifies` (APK Signature Scheme v2); `aapt2 dump permissions` — `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `INTERNET`, `REQUEST_INSTALL_PACKAGES` (нет `ACCESS_NETWORK_STATE`, storage); `package: name='com.livingforest.app' versionCode='N' versionName='X.Y.Z'`; `sdkVersion:'24'`, `targetSdkVersion:'34'`. Headless-приёмка на релизной сборке — без FAIL (часть Android/device-пунктов остаётся BLOCKED без реального устройства).
+
+## Автообновление в приложении
+
+- `src/controllers/update_controller.gd` при запуске запрашивает `https://api.github.com/repos/AlexanderB527/Living-Forest/releases/latest`, сравнивает SemVer тега `vX.Y.Z` с `APP_VERSION`, выбирает APK-ассет (`living-forest-debug-*.apk`) и показывает баннер «Обновить» на главной + секцию «Обновления» в настройках.
+- По нажатию скачивает APK в `user://updates/`, проверяет размер и SHA-256 из `digest` релиза, затем открывает системный установщик Android через Kotlin plugin v2 (`installUpdate`: `FileProvider` Godot `${applicationId}.fileprovider`, `ACTION_VIEW`, `FLAG_GRANT_READ_URI_PERMISSION`). Android обновляет приложение поверх с сохранением данных, если package и ключ подписи те же; при первом обновлении может потребоваться разрешить «Установка неизвестных приложений» для Living Forest (`ACTION_MANAGE_UNKNOWN_APP_SOURCES`).
+- Обязательное условие: репозиторий и релизы **public**; тег нового релиза должен быть строго новее установленной версии; `version/code` увеличивается. Приватный репозиторий сделает проверку обновлений недоступной (ошибка HTTP).
 
 Дополнительно перед публикацией сверяются: `git status` (нет секретов/ключей/APK/`build/`), `.gitignore` исключает артефакты, `CHANGELOG.md` и `docs/DECISIONS.md` обновлены, APK скачан из Release и его размер/SHA-256 совпадают с заявленными.
 
@@ -64,6 +70,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\test-acceptance.ps1
 3. Через GitHub API (`POST /repos/AlexanderB527/Living-Forest/releases`, затем загрузка ассета по `upload_url` с `Content-Type: application/vnd.android.package-archive`) создать Release с телом по требованиям выше и приложить APK.
 4. Проверить `GET /repos/AlexanderB527/Living-Forest/releases/tags/vX.Y.Z` и `GET .../releases/{id}/assets`: тег, имя ассета, размер и SHA-256 совпадают.
 5. Внести фактические URL релиза/ассета в `CHANGELOG.md`/`docs/RELEASES.md` (или в отчёт релиза).
+
+## Релиз v0.2.0 (2026-12-29) — автообновление APK
+
+- Тег: `v0.2.0`, ветка `main`, репозиторий **public** (нужно для автообновления без токена).
+- Release: `https://github.com/AlexanderB527/Living-Forest/releases/tag/v0.2.0`.
+- Ассет: `living-forest-debug-0.2.0.apk`.
+- Размер: **168 803 357 байт**.
+- SHA-256: `062DA0BC3F1582AD7FDC4B93DDF8A3A2118E48307654F67D28D9EBC1C58536B9`.
+- Package: `com.livingforest.app`, `versionName=0.2.0`, `versionCode=2`, `minSdk=24`, `targetSdk=34`, `arm64-v8a` + `x86_64`; debug-подпись v2 с тем же сертификатом, что у v0.1.0 (`7ec1c73f…`), поэтому установка поверх v0.1.0 сохраняет данные.
+- Разрешения: `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `INTERNET` (только проверка/загрузка обновлений с GitHub), `REQUEST_INSTALL_PACKAGES` (системный установщик обновления); без storage/`ACCESS_NETWORK_STATE`.
+- Содержимое: автообновление (`UpdateController` + AndroidBridge + Kotlin plugin v2 `installUpdate`/`canRequestPackageInstalls`/`openInstallPermissionSettings`; секция «Обновления» в настройках; баннер «Обновить» на главной; проверка SemVer, скачивание в `user://updates/`, проверка размера/SHA-256 из `digest` релиза; in-place установка без удаления приложения); включает все доработки v0.1.0 (3D-превью, пруд, этапы 001–007).
+- Ограничения/не проверено: реальное Android-устройство и полный цикл установки обновления через системный установщик не проверялись (эмулятор/устройство отсутствуют); для первого перехода с v0.1.0 на v0.2.0 нужно один раз установить APK v0.2.0 вручную (в v0.1.0 ещё нет модуля обновления); затем новые релизы `vX.Y.Z` с `versionCode` больше текущего обнаруживаются автоматически. При установке через системный установщик Android может запросить разрешение «Установка неизвестных приложений» для Living Forest.
 
 ## Релиз v0.1.0 (2026-12-29)
 

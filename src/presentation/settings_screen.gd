@@ -25,12 +25,13 @@ const CATEGORY_COLORS := [
 ]
 
 var offset_minutes := 0
-var app_version := "0.1.0"
+var app_version := "0.2.0"
 
 var _stats = null
 var _backup = null
 var _focus = null
 var _bridge = null
+var _updates = null
 var _built := false
 
 var _safe_margin: MarginContainer
@@ -53,6 +54,10 @@ var _backup_info: Label
 var _export_button: Button
 var _import_button: Button
 var _backup_status: Label
+var _update_info: Label
+var _update_status: Label
+var _update_check_button: Button
+var _update_action_button: Button
 
 # Category editor modal
 var _editor_modal: Control
@@ -90,12 +95,17 @@ func _ready() -> void:
 	_apply_safe_area()
 
 
-func configure(statistics_controller, backup_controller, focus_controller, bridge, version: String = "0.1.0") -> void:
+func configure(statistics_controller, backup_controller, focus_controller, bridge, version: String = "0.2.0", update_controller = null) -> void:
 	_stats = statistics_controller
 	_backup = backup_controller
 	_focus = focus_controller
 	_bridge = bridge
 	app_version = version
+	_updates = update_controller
+	if _updates != null and _updates.has_signal("state_changed") and not _updates.state_changed.is_connected(apply_update_state):
+		_updates.state_changed.connect(apply_update_state)
+	if _updates != null:
+		apply_update_state(_updates.get_state())
 
 
 func set_time_offset(minutes: int) -> void:
@@ -150,6 +160,7 @@ func _build() -> void:
 	_build_profile_section()
 	_build_categories_section()
 	_build_backup_section()
+	_build_updates_section()
 	_build_about_section()
 
 	# Bottom navigation
@@ -306,10 +317,84 @@ func _build_backup_section() -> void:
 	box.add_child(_backup_status)
 
 
+func _build_updates_section() -> void:
+	var box := _make_section("UpdatesSection", "Обновления")
+	_update_info = _label("Текущая версия: %s" % app_version, 24, UiStyle.TEXT_MUTED, "UpdateInfoLabel")
+	box.add_child(_update_info)
+	_update_status = _label("Обновления доступны в Android-приложении.", 24, UiStyle.TEXT_MUTED, "UpdateStatusLabel")
+	box.add_child(_update_status)
+	var row := HBoxContainer.new()
+	row.name = "UpdateButtons"
+	row.add_theme_constant_override("separation", 8)
+	box.add_child(row)
+	_update_check_button = _secondary_button("Проверить обновления", "UpdateCheckButton", 26)
+	_update_check_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_update_check_button.pressed.connect(_on_update_check_pressed)
+	row.add_child(_update_check_button)
+	_update_action_button = _primary_button("Скачать и установить", "UpdateActionButton", 26)
+	_update_action_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_update_action_button.visible = false
+	_update_action_button.pressed.connect(_on_update_action_pressed)
+	row.add_child(_update_action_button)
+
+
 func _build_about_section() -> void:
 	var box := _make_section("AboutSection", "О приложении")
 	box.add_child(_label("Living Forest · версия %s" % app_version, 24, UiStyle.TEXT_MUTED, "AboutVersion"))
-	box.add_child(_label("Оригинальные процедурные low-poly ассеты. Движок Godot Engine (MIT). Без сети и аккаунта.", 24, UiStyle.TEXT_MUTED, "AboutLicense"))
+	box.add_child(_label("Оригинальные процедурные low-poly ассеты. Движок Godot Engine (MIT). Сеть используется только для проверки обновлений; аккаунт не требуется.", 24, UiStyle.TEXT_MUTED, "AboutLicense"))
+
+
+func _update_supported() -> bool:
+	return _updates != null and _updates.has_method("is_supported") and bool(_updates.is_supported())
+
+
+func apply_update_state(state: Dictionary) -> void:
+	if not _built:
+		return
+	var status := str(state.get("status", "idle"))
+	var current := str(state.get("current_version", app_version))
+	var latest := str(state.get("latest_version", ""))
+	var progress := float(state.get("progress", 0.0))
+	_update_info.text = "Текущая версия: %s" % current
+	var message := str(state.get("message", ""))
+	if not _update_supported():
+		message = "Обновления доступны только в Android-приложении."
+	elif status == "idle":
+		message = "Нажмите «Проверить обновления»."
+	_update_status.text = message
+	var accent := status in ["available", "error", "permission_required", "checksum_mismatch", "download_failed", "size_mismatch", "install_failed", "unavailable"]
+	_update_status.add_theme_color_override("font_color", UiStyle.ACCENT if accent else UiStyle.TEXT_MUTED)
+	_update_check_button.disabled = (not _update_supported()) or status in ["checking", "downloading", "ready", "installing"]
+	_update_action_button.visible = _update_supported() and status in ["available", "downloading", "ready", "permission_required", "installing"]
+	_update_action_button.disabled = status in ["downloading", "installing"]
+	match status:
+		"available":
+			_update_action_button.text = "Скачать и установить · v%s" % latest
+		"downloading":
+			_update_action_button.text = "Загрузка… %d%%" % int(round(progress * 100.0))
+		"ready":
+			_update_action_button.text = "Установить обновление"
+		"permission_required":
+			_update_action_button.text = "Разрешить установку и обновить"
+		"installing":
+			_update_action_button.text = "Установщик открыт"
+		_:
+			_update_action_button.text = "Скачать и установить"
+
+
+func _on_update_check_pressed() -> void:
+	if _updates != null and _update_supported():
+		_updates.check_for_updates(true)
+
+
+func _on_update_action_pressed() -> void:
+	if _updates == null or not _update_supported():
+		return
+	var status := str(_updates.get_state().get("status", ""))
+	if status == "available":
+		_updates.download_update()
+	else:
+		_updates.install_or_request_permission()
 
 
 # --- Modals -------------------------------------------------------------------------------
@@ -480,6 +565,8 @@ func refresh() -> void:
 	_render_profile(settings)
 	_render_categories(settings)
 	_render_backup(settings, state)
+	if _updates != null and _updates.has_method("get_state"):
+		apply_update_state(_updates.get_state())
 
 
 func _render_intervals(settings: Dictionary) -> void:

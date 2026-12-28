@@ -19,6 +19,8 @@ var selected_species := "pine"
 var _title: Label
 var _subtitle: Label
 var _forest_badge: Label
+var _update_banner: Button
+var _update_version := ""
 var _panel: PanelContainer
 var _panel_host: MarginContainer
 var _duration_row: HBoxContainer
@@ -66,6 +68,12 @@ func _build() -> void:
 	_forest_badge.add_theme_color_override("font_outline_color", Color(0.03, 0.07, 0.05, 0.8))
 	_forest_badge.add_theme_constant_override("outline_size", 6)
 	add_child(_forest_badge)
+
+	_update_banner = UiStyle.make_button("Обновить", "primary", "UpdateBanner", 64)
+	_update_banner.visible = false
+	_update_banner.add_theme_font_size_override("font_size", 24)
+	_update_banner.pressed.connect(func() -> void: navigate_requested.emit("settings"))
+	add_child(_update_banner)
 
 	_panel_host = MarginContainer.new()
 	_panel_host.name = "PanelHost"
@@ -329,6 +337,10 @@ func _apply_safe_area() -> void:
 	_subtitle.size = Vector2(viewport_size.x - left - right, 34.0)
 	_forest_badge.position = Vector2(left, top + 44.0)
 	_forest_badge.size = Vector2(viewport_size.x - left - right, 34.0)
+	if _update_banner != null:
+		var banner_w := 232.0
+		_update_banner.position = Vector2(viewport_size.x - right - banner_w, top + 84.0)
+		_update_banner.size = Vector2(banner_w, 64.0)
 
 	_panel_host.add_theme_constant_override("margin_left", 12)
 	_panel_host.add_theme_constant_override("margin_right", 12)
@@ -349,6 +361,18 @@ func get_diorama_rect() -> Rect2:
 		if rect.size.y > 10.0 and rect.position.y > top + 80.0:
 			panel_top = rect.position.y - 6.0
 	return Rect2(0.0, top, viewport_size.x, maxf(140.0, panel_top - top))
+
+
+func set_update_available(version: String) -> void:
+	if not _built:
+		return
+	_update_version = version
+	if version == "":
+		_update_banner.visible = false
+		return
+	_update_banner.text = "Обновить · v%s" % version
+	_update_banner.visible = true
+	_apply_safe_area()
 
 
 func set_forest_badge(showcase: bool, tree_count: int) -> void:

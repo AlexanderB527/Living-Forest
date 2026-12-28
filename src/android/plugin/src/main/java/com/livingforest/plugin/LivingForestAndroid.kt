@@ -12,6 +12,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
+import android.provider.Settings
+import androidx.core.content.FileProvider
 import org.godotengine.godot.Dictionary
 import org.godotengine.godot.Godot
 import org.godotengine.godot.plugin.GodotPlugin
@@ -132,6 +134,65 @@ class LivingForestAndroid(godot: Godot) : GodotPlugin(godot) {
         }
         (context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)
             ?.cancel(FocusAlarmReceiver.notificationId(sessionId))
+    }
+
+    // --- Auto-update: install a downloaded APK in-place via FileProvider + system installer ---
+    // The app package name and signing key stay identical across releases, so Android updates
+    // the existing installation and keeps all user data (no uninstall required).
+
+    @UsedByGodot
+    fun canRequestPackageInstalls(): Boolean {
+        val context = activity ?: return false
+        return if (Build.VERSION.SDK_INT >= 26) context.packageManager.canRequestPackageInstalls() else true
+    }
+
+    @UsedByGodot
+    fun openInstallPermissionSettings() {
+        val host = activity ?: return
+        if (Build.VERSION.SDK_INT < 26) return
+        host.runOnUiThread {
+            try {
+                val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${host.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                host.startActivity(intent)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    @UsedByGodot
+    fun installUpdate(apkPath: String): Dictionary {
+        val result = Dictionary()
+        val host = activity ?: return updateFail(result, "unavailable")
+        val file = File(apkPath)
+        if (!file.exists() || !file.isFile || file.length() <= 0L) return updateFail(result, "invalid_file")
+        if (Build.VERSION.SDK_INT >= 26 && !host.packageManager.canRequestPackageInstalls()) {
+            return updateFail(result, "permission_required")
+        }
+        return try {
+            val uri = FileProvider.getUriForFile(host, "${host.packageName}.fileprovider", file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            host.runOnUiThread {
+                try {
+                    host.startActivity(intent)
+                } catch (_: Exception) {
+                }
+            }
+            result["ok"] = true
+            result["error"] = ""
+            result
+        } catch (_: Exception) {
+            updateFail(result, "install_failed")
+        }
+    }
+
+    private fun updateFail(result: Dictionary, code: String): Dictionary {
+        result["ok"] = false
+        result["error"] = code
+        return result
     }
 
     // --- Stage 007: Storage Access Framework (ACTION_CREATE_DOCUMENT / ACTION_OPEN_DOCUMENT) ---

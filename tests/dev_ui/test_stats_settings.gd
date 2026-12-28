@@ -521,7 +521,7 @@ func _test_backup_flow() -> void:
 	_expect((settings.find_child("ImportWarningLabel", true, false) as Label).text.contains("будет заменено"), "import warning about replacement shown")
 	var summary_text: String = settings.get_import_summary_text()
 	_expect(summary_text.contains("Сессий: 1") and summary_text.contains("Деревьев: 1"), "import preview summary must show counts: %s" % summary_text)
-	_expect(summary_text.contains("Версия приложения: 0.1.0") and summary_text.contains("Экспортировано:"), "import preview shows version/date")
+	_expect(summary_text.contains("Версия приложения: 0.2.0") and summary_text.contains("Экспортировано:"), "import preview shows version/date")
 	_expect(summary_text.contains("завершено 1") and summary_text.contains("отменено 0"), "import preview shows completed/cancelled breakdown")
 	_press(settings.find_child("ImportCancelButton", true, false))
 	await process_frame

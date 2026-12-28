@@ -93,3 +93,28 @@ func pick_import_file(mime: String) -> Dictionary:
 	if bool(result.get("ok", false)):
 		return {"ok": true, "content": str(result.get("content", ""))}
 	return {"ok": false, "error": str(result.get("error", "io_error"))}
+
+
+## Auto-update: install a downloaded APK in-place via FileProvider + Android package installer.
+## Requires the same package id and signing key as the installed app, so user data is kept.
+func can_request_package_installs() -> bool:
+	if _plugin == null:
+		return false
+	return bool(_plugin.canRequestPackageInstalls())
+
+
+func open_install_permission_settings() -> void:
+	if _plugin == null:
+		return
+	_plugin.openInstallPermissionSettings()
+
+
+func install_update(apk_path: String) -> Dictionary:
+	if _plugin == null:
+		return {"ok": false, "error": "unavailable"}
+	var result = _plugin.installUpdate(apk_path)
+	if typeof(result) != TYPE_DICTIONARY:
+		return {"ok": false, "error": "install_failed"}
+	if bool(result.get("ok", false)):
+		return {"ok": true}
+	return {"ok": false, "error": str(result.get("error", "install_failed"))}

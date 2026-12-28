@@ -19,11 +19,12 @@ const FocusControllerScript = preload("res://src/controllers/focus_controller.gd
 const StatisticsControllerScript = preload("res://src/controllers/statistics_controller.gd")
 const BackupControllerScript = preload("res://src/controllers/backup_controller.gd")
 const WildlifeControllerScript = preload("res://src/controllers/wildlife_controller.gd")
+const UpdateControllerScript = preload("res://src/controllers/update_controller.gd")
 const SystemClockScript = preload("res://src/core/system_clock.gd")
 const SaveStoreScript = preload("res://src/data/save_store.gd")
 const ForestRepositoryScript = preload("res://src/data/forest_repository.gd")
 
-const APP_VERSION := "0.1.0"
+const APP_VERSION := "0.2.0"
 const DEFAULT_STORE_DIR := "user://living_forest"
 const DURATION_PRESETS := [
 	{"focus_minutes": 15, "rest_minutes": 5},
@@ -47,6 +48,7 @@ var _repository: RefCounted = null
 var _stats_controller: Node = null
 var _backup_controller: Node = null
 var _wildlife_controller: Node = null
+var _update_controller: Node = null
 
 var _diorama: Node = null
 var _clock: Variant = null
@@ -90,6 +92,10 @@ func _ready() -> void:
 	add_child(_backup_controller)
 	_wildlife_controller = WildlifeControllerScript.new(repository, clock)
 	add_child(_wildlife_controller)
+	_update_controller = UpdateControllerScript.new()
+	_update_controller.configure(bridge, APP_VERSION)
+	add_child(_update_controller)
+	_update_controller.state_changed.connect(_on_update_state_changed)
 	_connect_wildlife()
 	_last_wildlife_profile = str(controller.get_settings().get("performance_profile", "balanced"))
 	_connect_controller()
@@ -99,6 +105,20 @@ func _ready() -> void:
 	controller.reconcile()
 	_wildlife_controller.reconcile()
 	_sync_from_controller()
+	_auto_check_updates.call_deferred()
+
+
+func _auto_check_updates() -> void:
+	if _update_controller != null and _update_controller.is_supported():
+		_update_controller.check_for_updates()
+
+
+func _on_update_state_changed(state: Dictionary) -> void:
+	if _settings != null and _settings.has_method("apply_update_state"):
+		_settings.apply_update_state(state)
+	if _home != null and _home.has_method("set_update_available"):
+		var status := str(state.get("status", ""))
+		_home.set_update_available(str(state.get("latest_version", "")) if status == "available" else "")
 
 
 func _connect_wildlife() -> void:
@@ -191,7 +211,7 @@ func _build_ui() -> void:
 	_settings.name = "SettingsScreen"
 	_settings.visible = false
 	add_child(_settings)
-	_settings.configure(_stats_controller, _backup_controller, controller, bridge, APP_VERSION)
+	_settings.configure(_stats_controller, _backup_controller, controller, bridge, APP_VERSION, _update_controller)
 	_settings.set_time_offset(_stats_offset_minutes())
 	_settings.navigate_requested.connect(_on_navigate_requested)
 	_settings.settings_changed.connect(_on_settings_changed)

@@ -3,6 +3,15 @@
 Дата: 2026-12-28
 Статус: **исходники и финальный debug APK собраны, headless-приёмка и сборка проходят; устройство-зависимые проверки (реальный Android/Vulkan, SAF picker, upgrade/reboot/airplane, P01/P02, фактическая доставка уведомления через 15+ мин/Doze) остаются PARTIAL/BLOCKED** — устройство не подключено, эмулятор ограничен T10.
 
+## Обновление v0.2.0 — автообновление APK (2026-12-29)
+
+- `versionName=0.2.0`, `versionCode=2`; package и debug-ключ подписи не менялись, поэтому установка поверх v0.1.0 сохраняет данные (без удаления).
+- `src/controllers/update_controller.gd`: автопроверка `https://api.github.com/repos/AlexanderB527/Living-Forest/releases/latest` при запуске (SemVer), выбор APK-ассета, скачивание в `user://updates/`, проверка размера и SHA-256 из `digest` релиза, установка через системный установщик; состояния/ошибки для UI.
+- Android plugin v2: `canRequestPackageInstalls`, `openInstallPermissionSettings`, `installUpdate` (Godot `FileProvider`, `ACTION_VIEW`, `REQUEST_INSTALL_PACKAGES`/`INTERNET`), `AndroidBridge` обёртки; UI: секция «Обновления» в настройках + баннер «Обновить · vX.Y.Z» на главной.
+- Проверки: unit **164 897 PASS** (включая `tests/unit/test_update_controller.gd`), smoke PASS, UI 104 PASS, diorama 84 PASS, stats/settings 165 PASS, acceptance **45 PASS / 0 FAIL / 3 BLOCKED** (O01 обновлён: сеть/установка только для автообновления).
+- Итоговый APK v0.2.0: `living-forest-debug.apk`, **168 803 357 Б**, SHA-256 `062DA0BC3F1582AD7FDC4B93DDF8A3A2118E48307654F67D28D9EBC1C58536B9`, debug v2, сертификат `7ec1c73f…`, permissions `POST_NOTIFICATIONS` + `SCHEDULE_EXACT_ALARM` + `INTERNET` + `REQUEST_INSTALL_PACKAGES`.
+- Не проверено на устройстве: полный цикл скачивания/установки через системный установщик, сохранение данных при обновлении v0.1.0→v0.2.0 (проверяется на реальном телефоне; для перехода с v0.1.0 один раз нужна ручная установка v0.2.0). Репозиторий/Release v0.2.0 — public.
+
 ## Что реализовано (этапы 001–007)
 
 - **001 Foundation**: Godot 4.4.1 проект (портрет 720×1280, mobile/Vulkan), структура модулей, Android preset, smoke test, локальный тулчейн в `.tools` (D:): Godot 4.4.1 + templates, Temurin JDK 17, Android SDK (platform-tools 37.0.3, build-tools 34.0.0, platform android-34, cmdline-tools 24.0, NDK 23.2.8568313, CMake 3.10.2.4988404), эмулятор 37.3.10 + system image android-34 + AVD `living_forest_api34`, Gradle-кэш; глобальные настройки не изменялись.

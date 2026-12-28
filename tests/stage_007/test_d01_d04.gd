@@ -1177,17 +1177,16 @@ func _has_corrupt_file(dir: String) -> bool:
 
 
 func _o01(t) -> void:
-	t.begin("O01-source", "Нет сетевых разрешений/API: export_presets, манифест плагина, исходники")
+	t.begin("O01-source", "Сеть только для автообновления: export_presets, манифест плагина, исходники")
 	var presets := FileAccess.get_file_as_string("res://export_presets.cfg")
-	t.ok(presets.contains("permissions/internet=false"), "O01 export_presets: permissions/internet=false")
-	t.ok(not presets.contains("permissions/internet=true"), "O01 export_presets: internet not enabled")
+	t.ok(presets.contains("permissions/internet=true"), "O01 export_presets: internet enabled for updates only")
 	for perm_key in ["permissions/access_network_state", "permissions/read_external_storage", "permissions/write_external_storage", "permissions/manage_external_storage"]:
 		t.ok(not presets.contains(perm_key + "=true"), "O01 export_presets: %s not enabled" % perm_key)
 	t.ok(presets.contains("permissions/post_notifications=true"), "O01 export_presets: post_notifications enabled")
 	var manifest_path := "res://src/android/plugin/src/main/AndroidManifest.xml"
 	if FileAccess.file_exists(manifest_path):
 		var manifest := FileAccess.get_file_as_string(manifest_path)
-		var allowed := ["android.permission.POST_NOTIFICATIONS", "android.permission.SCHEDULE_EXACT_ALARM"]
+		var allowed := ["android.permission.POST_NOTIFICATIONS", "android.permission.SCHEDULE_EXACT_ALARM", "android.permission.INTERNET", "android.permission.REQUEST_INSTALL_PACKAGES"]
 		var uses_re := RegEx.new()
 		uses_re.compile("uses-permission[^>]*android:name=\"([^\"]+)\"")
 		var bad_perms: Array = []
@@ -1195,7 +1194,8 @@ func _o01(t) -> void:
 			var perm: String = m.get_string(1)
 			if not allowed.has(perm):
 				bad_perms.append(perm)
-		t.eq(bad_perms, [], "O01 plugin manifest: only allowed permissions (no INTERNET/storage)")
+		t.eq(bad_perms, [], "O01 plugin manifest: only allowed permissions (network/install only for updater)")
+		t.ok(manifest.contains("REQUEST_INSTALL_PACKAGES") and manifest.contains("INTERNET"), "O01 plugin manifest declares updater permissions only")
 	else:
 		t.ok(false, "O01 plugin manifest missing")
 	var net_tokens := ["HTTPRequest", "HTTPClient", "WebSocketPeer", "StreamPeerTCP", "PacketPeerUDP", "WebSocketClient"]
@@ -1204,9 +1204,11 @@ func _o01(t) -> void:
 	for f in gd_files:
 		var txt := FileAccess.get_file_as_string(f)
 		for token in net_tokens:
-			if txt.contains(token):
+			if txt.contains(token) and not f.ends_with("src/controllers/update_controller.gd"):
 				net_hits.append("%s:%s" % [f, token])
-	t.eq(net_hits, [], "O01 src/**/*.gd: no network client APIs")
+	t.eq(net_hits, [], "O01 src/**/*.gd: network client APIs only in update_controller")
+	var update_txt := FileAccess.get_file_as_string("res://src/controllers/update_controller.gd")
+	t.ok(update_txt.contains("api.github.com/repos/AlexanderB527/Living-Forest/releases/latest"), "O01 updater queries only the project's GitHub release")
 	var kt_files := _list_plugin_sources()
 	var url_hits: Array = []
 	for f in kt_files:
@@ -1216,7 +1218,7 @@ func _o01(t) -> void:
 	t.eq(url_hits, [], "O01 plugin sources: no network URLs/clients")
 	t.end()
 
-	t.begin("O01-apk", "Итоговый APK: AndroidManifest без INTERNET/сетевых/хранилищных разрешений")
+	t.begin("O01-apk", "Итоговый APK: сеть/установка только для автообновления, без storage-разрешений")
 	var apk_path := ProjectSettings.globalize_path("res://build/living-forest-debug.apk")
 	if not FileAccess.file_exists(apk_path):
 		t.blocked("build/living-forest-debug.apk отсутствует (финальный APK ещё не собран); source-уровень O01 проверен")
@@ -1230,12 +1232,17 @@ func _o01(t) -> void:
 		var manifest_bytes: PackedByteArray = zr.read_file("AndroidManifest.xml")
 		zr.close()
 		t.ok(manifest_bytes.size() > 100, "O01 apk contains AndroidManifest.xml (%d bytes)" % manifest_bytes.size())
-		for forbidden in ["android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.MANAGE_EXTERNAL_STORAGE"]:
+		for forbidden in ["android.permission.ACCESS_NETWORK_STATE", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.MANAGE_EXTERNAL_STORAGE"]:
 			var found: bool = _bytes_contain(manifest_bytes, forbidden.to_utf8_buffer()) or _bytes_contain(manifest_bytes, _utf16le(forbidden))
 			t.ok(not found, "O01 apk manifest does not declare %s" % forbidden)
 		t.ok(_bytes_contain(manifest_bytes, "com.livingforest.app".to_utf8_buffer()) or _bytes_contain(manifest_bytes, _utf16le("com.livingforest.app")), "O01 apk manifest contains package com.livingforest.app")
-		t.ok(_bytes_contain(manifest_bytes, "android.permission.POST_NOTIFICATIONS".to_utf8_buffer()) or _bytes_contain(manifest_bytes, _utf16le("android.permission.POST_NOTIFICATIONS")), "O01 apk manifest declares POST_NOTIFICATIONS")
+		for required_perm in ["POST_NOTIFICATIONS", "INTERNET", "REQUEST_INSTALL_PACKAGES"]:
+			var perm_name: String = "android.permission." + str(required_perm)
+			var token: PackedByteArray = perm_name.to_utf8_buffer()
+			var token16: PackedByteArray = _utf16le(perm_name)
+			t.ok(_bytes_contain(manifest_bytes, token) or _bytes_contain(manifest_bytes, token16), "O01 apk manifest declares %s" % perm_name)
 		t.ok(_bytes_contain(manifest_bytes, "FocusAlarmReceiver".to_utf8_buffer()) or _bytes_contain(manifest_bytes, _utf16le("FocusAlarmReceiver")), "O01 apk manifest includes FocusAlarmReceiver (plugin merged)")
+		t.ok(_bytes_contain(manifest_bytes, "fileprovider".to_utf8_buffer()) or _bytes_contain(manifest_bytes, _utf16le("fileprovider")), "O01 apk manifest includes Godot FileProvider for updater")
 	t.end()
 
 
