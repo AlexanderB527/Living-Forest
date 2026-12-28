@@ -1,0 +1,18 @@
+{
+  "timings_ms": {
+    "minute": 60000,
+    "focus_25": 1500000,
+    "focus_50": 3000000,
+    "rest_5": 300000,
+    "fine_tick": 1
+  },
+  "reward_r01": [
+    {"name": "single_25", "sessions_ms": [1500000], "expected_trees": [1], "expected_remainders_ms": [0]},
+    {"name": "single_50", "sessions_ms": [3000000], "expected_trees": [2], "expected_remainders_ms": [0]},
+    {"name": "15_plus_10", "sessions_ms": [900000, 600000], "expected_trees": [0, 1], "expected_remainders_ms": [900000, 0]},
+    {"name": "40_plus_10", "sessions_ms": [2400000, 600000], "expected_trees": [1, 2], "expected_remainders_ms": [900000, 0]}
+  ],
+  "invalid_focus_durations_ms": [0, -1, 1.5, 86400001],
+  "invalid_rest_durations_ms": [-5, 0, 1.5, 86400001],
+  "valid_boundary_focus_ms": [1, 86400000]
+}

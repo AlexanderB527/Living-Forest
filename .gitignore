@@ -1,0 +1,25 @@
+# Godot
+.godot/
+*.translation
+
+# Local export output
+/build/
+
+# Android Gradle build outputs and huge template binaries (android/build template files are tracked;
+# android/build/libs (~200 MB) is restored from the Godot export template's android_source.zip)
+android/build/build/
+android/build/libs/
+android/build/assets/
+android/build/.gradle/
+android/build/local.properties
+src/android/plugin/build/
+src/android/plugin/.gradle/
+
+# Local tools, SDKs, signing keys and credentials (never commit)
+.tools/*
+!.tools/godot/.keep
+*.keystore
+*.jks
+
+# Local agent logs
+reports/opencode-*.log

@@ -1,0 +1,38 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/forest/diorama.gd" id="1_script"]
+
+[sub_resource type="Environment" id="Environment_diorama"]
+background_mode = 1
+background_color = Color(0.0627451, 0.137255, 0.105882, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.623529, 0.717647, 0.627451, 1)
+ambient_light_energy = 0.38
+tonemap_mode = 2
+tonemap_exposure = 1.0
+
+[node name="Diorama" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_diorama")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-48, -35, 0)
+light_color = Color(1, 0.85098, 0.627451, 1)
+light_energy = 1.45
+shadow_enabled = true
+
+[node name="Fill" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-20, 140, 0)
+light_color = Color(0.560784, 0.705882, 0.784314, 1)
+light_energy = 0.25
+
+[node name="Camera" type="Camera3D" parent="."]
+projection = 1
+current = true
+size = 24.0
+near = 0.1
+far = 100.0
+
+[node name="DioramaRoot" type="Node3D" parent="."]

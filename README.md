@@ -1,6 +1,6 @@
-# Living Forest — пакет передачи в разработку
-Дата фиксации: 28.12.2026. Состояние: спецификация, не исходный код APK.
-Android-first, офлайн-приложение концентрации с живым геометрическим Low Poly лесом.
+# Living Forest
+Android-first, офлайн-приложение концентрации с живым геометрическим Low Poly лесом (Godot 4.4.1, GDScript, Kotlin-плагин Android).
+Репозиторий: `https://github.com/AlexanderB527/Living-Forest`. Реализованы этапы 001–007; исходники и воспроизводимая локальная сборка в репозитории, готовый debug APK публикуется в GitHub Releases (текущий релиз — `v0.1.0`, см. `docs/RELEASES.md` и `CHANGELOG.md`).
 ## Как использовать
 1. Разместить эту папку в отдельном Git-репозитории, открыть её в OpenCode.
 2. Прочитать AGENTS.md, docs/DECISIONS.md, docs/PRODUCT_SPEC.md, docs/VISUAL_DESIGN_SPEC.md и оригиналы в references/.
@@ -20,3 +20,7 @@ Android-first, офлайн-приложение концентрации с ж�
 - tasks/001-foundation.md — стартовое задание для агента.
 - tools/run-opencode.ps1 — шаблон запуска агента с явной моделью.
 - docs/OPENCODE_HANDOFF.md — схема передачи задач, лимиты, команды.
+- docs/ANDROID_EXPORT.md — параметры Android-сборки, требования и команды сборки/smoke test.
+- reports/001-foundation.md, reports/002-focus.md, reports/003-visual.md, reports/007-stabilization.md — отчёты этапов (реализация 001–007, финальный APK и матрица приёмки в `reports/tests-acceptance-matrix.md`; устройство-зависимые проверки требуют реального Android).
+- CHANGELOG.md — журнал изменений проекта.
+- docs/RELEASES.md — правила версионирования APK, теги/Release и проверка сборки.
