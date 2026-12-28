@@ -90,6 +90,7 @@ func _run() -> void:
 	_test_ui_format()
 	await _test_statistics_screen()
 	await _test_settings_screen()
+	await _test_test_focus_mode()
 	await _test_backup_flow()
 	await _test_unavailable_bridge_and_back()
 	if _failures.is_empty():
@@ -521,7 +522,7 @@ func _test_backup_flow() -> void:
 	_expect((settings.find_child("ImportWarningLabel", true, false) as Label).text.contains("будет заменено"), "import warning about replacement shown")
 	var summary_text: String = settings.get_import_summary_text()
 	_expect(summary_text.contains("Сессий: 1") and summary_text.contains("Деревьев: 1"), "import preview summary must show counts: %s" % summary_text)
-	_expect(summary_text.contains("Версия приложения: 0.2.1") and summary_text.contains("Экспортировано:"), "import preview shows version/date")
+	_expect(summary_text.contains("Версия приложения: 0.2.2") and summary_text.contains("Экспортировано:"), "import preview shows version/date")
 	_expect(summary_text.contains("завершено 1") and summary_text.contains("отменено 0"), "import preview shows completed/cancelled breakdown")
 	_press(settings.find_child("ImportCancelButton", true, false))
 	await process_frame
@@ -592,6 +593,46 @@ func _test_backup_flow() -> void:
 func _app_start_focus(app: CanvasLayer) -> void:
 	var result: Dictionary = app.controller.start_focus("pine", 25 * MIN, "")
 	_expect(bool(result.get("ok", false)), "focusing test start must succeed")
+
+
+func _test_test_focus_mode() -> void:
+	_clock = TestClock.new()
+	_clock.utc_value = int(Time.get_unix_time_from_datetime_dict({"year": 2026, "month": 1, "day": 15, "hour": 9, "minute": 0, "second": 0})) * 1000
+	_clock.mono_value = 10000
+	var bridge := FakeBridge.new()
+	bridge.available = true
+	bridge.permission = true
+	bridge.status = "scheduled_exact"
+	var dir := _dir_for("testfocus")
+	var app := _make_app(_clock, dir, bridge)
+	await process_frame
+	var home: Control = app.get_node("Screen")
+	var settings: Control = app.get_node("SettingsScreen")
+	var focus: Control = app.get_node("FocusScreen")
+	_press(home.find_child("NavSettings", true, false))
+	await process_frame
+	await process_frame
+	var test_button := settings.find_child("StartTestFocusButton", true, false) as Button
+	_expect(test_button != null, "test focus button exists in settings")
+	_press(test_button)
+	await process_frame
+	await process_frame
+	_expect(app.controller.get_state_name() == "focusing", "test focus must start focusing")
+	var snapshot: Dictionary = app.controller.get_snapshot()
+	_expect(int(snapshot.get("planned_ms", 0)) == MIN, "test focus planned_ms must be 60000")
+	_expect(focus.visible, "test focus must open focus screen")
+	_clock.advance(30000)
+	app._process(0.3)
+	await process_frame
+	_expect((focus.find_child("GrowthLabel", true, false) as Label).text == "Рост: 50%", "test focus sapling grows to 50% in 30s")
+	_expect((focus.find_child("Timer", true, false) as Label).text == "00:30", "test focus timer shows 00:30 at half")
+	_clock.advance(30000)
+	app._process(0.3)
+	await process_frame
+	_expect(app.controller.get_state_name() == "completed", "test focus completes in 1 minute")
+	_expect(int(app.controller.get_snapshot().get("reward_remainder_ms", 0)) == MIN, "test focus reward follows R01 (60s remainder)")
+	await _free_app(app)
+	_cleanup_dir(dir)
 
 
 func _test_unavailable_bridge_and_back() -> void:

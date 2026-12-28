@@ -5,6 +5,7 @@ extends Control
 signal navigate_requested(section: String)
 signal settings_changed()
 signal import_completed(summary: Dictionary)
+signal test_focus_requested()
 
 const UiStyle = preload("res://src/presentation/ui_style.gd")
 const SafeArea = preload("res://src/presentation/safe_area.gd")
@@ -25,7 +26,7 @@ const CATEGORY_COLORS := [
 ]
 
 var offset_minutes := 0
-var app_version := "0.2.1"
+var app_version := "0.2.2"
 
 var _stats = null
 var _backup = null
@@ -58,6 +59,7 @@ var _update_info: Label
 var _update_status: Label
 var _update_check_button: Button
 var _update_action_button: Button
+var _test_focus_button: Button
 
 # Category editor modal
 var _editor_modal: Control
@@ -95,7 +97,7 @@ func _ready() -> void:
 	_apply_safe_area()
 
 
-func configure(statistics_controller, backup_controller, focus_controller, bridge, version: String = "0.2.1", update_controller = null) -> void:
+func configure(statistics_controller, backup_controller, focus_controller, bridge, version: String = "0.2.2", update_controller = null) -> void:
 	_stats = statistics_controller
 	_backup = backup_controller
 	_focus = focus_controller
@@ -160,6 +162,7 @@ func _build() -> void:
 	_build_profile_section()
 	_build_categories_section()
 	_build_backup_section()
+	_build_test_mode_section()
 	_build_updates_section()
 	_build_about_section()
 
@@ -315,6 +318,19 @@ func _build_backup_section() -> void:
 	_backup_status = _label("", 24, UiStyle.TEXT_MUTED, "BackupStatusLabel")
 	_backup_status.visible = false
 	box.add_child(_backup_status)
+
+
+func _build_test_mode_section() -> void:
+	var box := _make_section("TestModeSection", "Тестовый режим")
+	box.add_child(_label("Фокус 1 минута: дерево вырастает до полного состояния. Награда — по обычным правилам R01.", 24, UiStyle.TEXT_MUTED, "TestModeInfo"))
+	_test_focus_button = _primary_button("Начать тестовый фокус · 1 мин", "StartTestFocusButton", 26)
+	_test_focus_button.pressed.connect(func() -> void: test_focus_requested.emit())
+	box.add_child(_test_focus_button)
+
+
+func _render_test_mode(state: String) -> void:
+	if _test_focus_button != null:
+		_test_focus_button.disabled = state == "focusing"
 
 
 func _build_updates_section() -> void:
@@ -565,6 +581,7 @@ func refresh() -> void:
 	_render_profile(settings)
 	_render_categories(settings)
 	_render_backup(settings, state)
+	_render_test_mode(state)
 	if _updates != null and _updates.has_method("get_state"):
 		apply_update_state(_updates.get_state())
 
@@ -706,6 +723,10 @@ func _render_backup(_settings: Dictionary, state: String) -> void:
 	else:
 		_backup_info.text = "Системный выбор файла · JSON · до 32 МБ"
 		_backup_info.add_theme_color_override("font_color", UiStyle.TEXT_MUTED)
+
+
+func show_status_message(text_value: String) -> void:
+	_show_settings_message(text_value)
 
 
 func _show_settings_message(text_value: String) -> void:

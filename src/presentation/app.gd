@@ -24,7 +24,7 @@ const SystemClockScript = preload("res://src/core/system_clock.gd")
 const SaveStoreScript = preload("res://src/data/save_store.gd")
 const ForestRepositoryScript = preload("res://src/data/forest_repository.gd")
 
-const APP_VERSION := "0.2.1"
+const APP_VERSION := "0.2.2"
 const DEFAULT_STORE_DIR := "user://living_forest"
 const DURATION_PRESETS := [
 	{"focus_minutes": 15, "rest_minutes": 5},
@@ -216,6 +216,7 @@ func _build_ui() -> void:
 	_settings.navigate_requested.connect(_on_navigate_requested)
 	_settings.settings_changed.connect(_on_settings_changed)
 	_settings.import_completed.connect(_on_import_completed)
+	_settings.test_focus_requested.connect(_on_test_focus_requested)
 
 
 func _build_duration_list(settings: Dictionary) -> Array:
@@ -616,6 +617,19 @@ func _on_start_requested(minutes: int, species_id: String) -> void:
 		_update_diorama_framing.call_deferred()
 	else:
 		_home.show_status("")
+
+
+func _on_test_focus_requested() -> void:
+	if str(controller.get_snapshot().get("state", "")) == "focusing":
+		return
+	var settings: Dictionary = controller.get_settings()
+	var species_id := str(settings.get("selected_species", "pine"))
+	var default_category := str(settings.get("selected_category_id", ""))
+	var result: Dictionary = controller.start_focus(species_id, 60000, default_category)
+	if not bool(result.get("ok", false)):
+		_settings.show_status_message(_friendly_error(str(result.get("error", "start_failed"))))
+	else:
+		_settings.show_status_message("")
 
 
 func _on_selection_changed(minutes: int, species_id: String) -> void:

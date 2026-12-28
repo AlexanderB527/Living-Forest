@@ -71,6 +71,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\test-acceptance.ps1
 4. Проверить `GET /repos/AlexanderB527/Living-Forest/releases/tags/vX.Y.Z` и `GET .../releases/{id}/assets`: тег, имя ассета, размер и SHA-256 совпадают.
 5. Внести фактические URL релиза/ассета в `CHANGELOG.md`/`docs/RELEASES.md` (или в отчёт релиза).
 
+## Релиз v0.2.2 (2026-12-29) — тестовый режим 1 мин
+
+- Тег: `v0.2.2`, ветка `main`, репозиторий public.
+- Release: `https://github.com/AlexanderB527/Living-Forest/releases/tag/v0.2.2`.
+- Ассет: `living-forest-debug-0.2.2.apk`.
+- Размер: **169 995 519 байт**.
+- SHA-256: `1E54FB41FECD2450453151F0F472685541D1BB7A447F4481F72AD0EE4D3575EE`.
+- Package: `com.livingforest.app`, `versionName=0.2.2`, `versionCode=4`, `minSdk=24`, `targetSdk=34`, debug-подпись v2 (тот же сертификат `7ec1c73f…`), разрешения без изменений (`POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `INTERNET`, `REQUEST_INSTALL_PACKAGES`).
+- Содержимое: в настройках секция «Тестовый режим» → кнопка «Начать тестовый фокус · 1 мин» (`StartTestFocusButton`): фокус 60 секунд, саженец за минуту вырастает до 100%; награда/остаток/история по обычным правилам R01 (1 мин → 0 растений, remainder 60 000 мс); кнопка недоступна во время активного фокуса. Плюс все изменения v0.2.1/v0.2.0.
+
 ## Релиз v0.2.1 (2026-12-29) — экран концентрации
 
 - Тег: `v0.2.1`, ветка `main`, репозиторий public.
