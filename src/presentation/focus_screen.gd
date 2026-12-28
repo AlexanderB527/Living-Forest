@@ -10,12 +10,11 @@ const SafeArea = preload("res://src/presentation/safe_area.gd")
 
 var _timer_label: Label
 var _progress: ProgressBar
-var _time_hint: Label
 var _species_label: Label
 var _sapling: Control
 var _growth_label: Label
 var _cancel_button: Button
-var _notice_label: Label
+var _error_label: Label
 var _modal: Control
 var _modal_margin: MarginContainer
 var _modal_body: VBoxContainer
@@ -44,7 +43,7 @@ func _build() -> void:
 
 	var overlay := ColorRect.new()
 	overlay.name = "Overlay"
-	overlay.color = Color(0.031, 0.075, 0.055, 0.9)
+	overlay.color = Color("10231b")
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(overlay)
@@ -56,95 +55,64 @@ func _build() -> void:
 
 	var column := VBoxContainer.new()
 	column.name = "Column"
-	column.add_theme_constant_override("separation", 16)
+	column.add_theme_constant_override("separation", 8)
 	_content.add_child(column)
 
 	var header := HBoxContainer.new()
 	header.name = "Header"
 	column.add_child(header)
-	var heading := UiStyle.make_label("Фокус", 34, UiStyle.TEXT_MUTED, "Heading")
+	var heading := UiStyle.make_label("Фокус", 30, UiStyle.TEXT_MUTED, "Heading")
 	heading.autowrap_mode = TextServer.AUTOWRAP_OFF
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(heading)
-	_species_label = UiStyle.make_label("", 30, UiStyle.TEXT, "FocusSpecies")
-	_species_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_species_label = UiStyle.make_label("", 24, UiStyle.TEXT_MUTED, "FocusSpecies")
+	_species_label.visible = false
 	header.add_child(_species_label)
 
-	var top_spacer := Control.new()
-	top_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(top_spacer)
-
-	var timer_panel := PanelContainer.new()
-	timer_panel.name = "TimerPanel"
-	timer_panel.add_theme_stylebox_override("panel", UiStyle.panel_style(UiStyle.PANEL, UiStyle.PANEL_BORDER, 36, 26))
-	column.add_child(timer_panel)
-
-	var timer_box := VBoxContainer.new()
-	timer_box.name = "TimerBox"
-	timer_box.add_theme_constant_override("separation", 10)
-	timer_panel.add_child(timer_box)
-
-	var caption := UiStyle.make_label("Концентрация", 30, UiStyle.TEXT_MUTED, "TimerCaption")
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	timer_box.add_child(caption)
-
-	_timer_label = UiStyle.make_label("25:00", 120, UiStyle.TEXT, "Timer")
-	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_timer_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_timer_label.add_theme_constant_override("line_spacing", -8)
-	timer_box.add_child(_timer_label)
-
-	_progress = ProgressBar.new()
-	_progress.name = "FocusProgress"
-	_progress.custom_minimum_size = Vector2(0, 26)
-	_progress.min_value = 0.0
-	_progress.max_value = 100.0
-	_progress.show_percentage = false
-	_progress.add_theme_stylebox_override("background", UiStyle.flat_style(UiStyle.CARD, UiStyle.CARD_BORDER, 13, 2, 0, 0))
-	_progress.add_theme_stylebox_override("fill", UiStyle.flat_style(UiStyle.CTA, UiStyle.CTA, 13, 0, 0, 0))
-	timer_box.add_child(_progress)
-
-	_time_hint = UiStyle.make_label("", 26, UiStyle.TEXT_MUTED, "TimeHint")
-	_time_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	timer_box.add_child(_time_hint)
-
-	var mid_spacer := Control.new()
-	mid_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(mid_spacer)
-
-	var growth_panel := PanelContainer.new()
-	growth_panel.name = "GrowthPanel"
-	growth_panel.add_theme_stylebox_override("panel", UiStyle.panel_style(UiStyle.CARD, UiStyle.CARD_BORDER, 36, 20))
-	column.add_child(growth_panel)
-
-	var growth_box := VBoxContainer.new()
-	growth_box.name = "GrowthBox"
-	growth_box.add_theme_constant_override("separation", 6)
-	growth_panel.add_child(growth_box)
-
-	var growth_title := UiStyle.make_label("Рост саженца", 28, UiStyle.TEXT_MUTED, "GrowthTitle")
-	growth_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	growth_box.add_child(growth_title)
+	var growth_area := VBoxContainer.new()
+	growth_area.name = "GrowthArea"
+	growth_area.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	growth_area.add_theme_constant_override("separation", 4)
+	column.add_child(growth_area)
 
 	_sapling = TreePreview3D.new()
 	_sapling.name = "Sapling"
-	_sapling.custom_minimum_size = Vector2(280, 230)
-	_sapling.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_sapling.custom_minimum_size = Vector2(320, 420)
+	_sapling.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sapling.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_sapling.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	growth_box.add_child(_sapling)
+	_sapling.set("show_base", true)
+	growth_area.add_child(_sapling)
 
 	_growth_label = UiStyle.make_label("Рост: 0%", 28, UiStyle.TEXT, "GrowthLabel")
 	_growth_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	growth_box.add_child(_growth_label)
+	growth_area.add_child(_growth_label)
 
-	var bottom_spacer := Control.new()
-	bottom_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(bottom_spacer)
+	var timer_block := VBoxContainer.new()
+	timer_block.name = "TimerBlock"
+	timer_block.add_theme_constant_override("separation", 4)
+	column.add_child(timer_block)
 
-	_notice_label = UiStyle.make_label("", 24, UiStyle.TEXT_MUTED, "NotificationNotice")
-	_notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_notice_label.visible = false
-	column.add_child(_notice_label)
+	_timer_label = UiStyle.make_label("25:00", 104, UiStyle.TEXT, "Timer")
+	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_timer_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_timer_label.add_theme_constant_override("line_spacing", -8)
+	timer_block.add_child(_timer_label)
+
+	_progress = ProgressBar.new()
+	_progress.name = "FocusProgress"
+	_progress.custom_minimum_size = Vector2(0, 6)
+	_progress.min_value = 0.0
+	_progress.max_value = 100.0
+	_progress.show_percentage = false
+	_progress.add_theme_stylebox_override("background", UiStyle.flat_style(Color("385442"), Color("385442"), 3, 0, 0, 0))
+	_progress.add_theme_stylebox_override("fill", UiStyle.flat_style(Color("93c66c"), Color("93c66c"), 3, 0, 0, 0))
+	timer_block.add_child(_progress)
+
+	_error_label = UiStyle.make_label("", 24, UiStyle.ACCENT, "FocusError")
+	_error_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_error_label.visible = false
+	column.add_child(_error_label)
 
 	_cancel_button = UiStyle.make_button("Отменить фокус", "danger", "CancelButton", UiStyle.TOUCH_MIN)
 	_cancel_button.pressed.connect(_open_confirmation)
@@ -231,7 +199,8 @@ func reset_for_focus() -> void:
 	_keep_focus.disabled = false
 	_confirm_cancel.disabled = false
 	_sapling.set("wither", 0.0)
-	_notice_label.visible = false
+	_error_label.visible = false
+	_error_label.text = ""
 	_reset_visuals()
 
 
@@ -250,25 +219,16 @@ func reset_cancel_controls() -> void:
 	_confirm_cancel.disabled = false
 
 
-func show_notice(message: String) -> void:
-	if not _built:
-		return
-	if message == "":
-		if _notice_label.text.begins_with("Не удалось"):
-			return
-		_notice_label.visible = false
-		return
-	_notice_label.add_theme_color_override("font_color", UiStyle.TEXT_MUTED)
-	_notice_label.text = message
-	_notice_label.visible = true
+func show_notice(_message: String) -> void:
+	# Intentionally hidden on the focus screen: UI has no notification status text.
+	pass
 
 
 func show_error(message: String) -> void:
 	if not _built:
 		return
-	_notice_label.add_theme_color_override("font_color", UiStyle.ACCENT)
-	_notice_label.text = message
-	_notice_label.visible = true
+	_error_label.text = message
+	_error_label.visible = message != ""
 
 
 func apply_state(remaining_ms: int, planned_ms: int) -> void:
@@ -283,8 +243,6 @@ func apply_state(remaining_ms: int, planned_ms: int) -> void:
 	_progress.value = progress * 100.0
 	_growth_label.text = "Рост: %d%%" % int(round(progress * 100.0))
 	_sapling.set("growth", lerpf(0.08, 1.0, progress))
-	var remaining_min := int(ceil(float(_remaining_ms) / 60000.0))
-	_time_hint.text = "Осталось %d мин" % remaining_min if remaining_min > 0 else "Завершаем…"
 
 
 func play_wither() -> void:
@@ -304,7 +262,6 @@ func play_wither() -> void:
 func _reset_visuals() -> void:
 	_timer_label.text = "25:00"
 	_progress.value = 0.0
-	_time_hint.text = ""
 	_growth_label.text = "Рост: 0%"
 
 

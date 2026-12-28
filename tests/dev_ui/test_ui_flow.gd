@@ -140,8 +140,7 @@ func _test_home_focus_complete_rest() -> void:
 	_expect(focus.find_child("CancelButton", true, false) is Button, "explicit cancel button missing")
 	_expect(focus.find_children("*Pause*", "BaseButton", true, false).is_empty(), "no pause button allowed")
 	_expect(focus.find_children("*Skip*", "BaseButton", true, false).is_empty(), "no skip button allowed")
-	var notice := focus.find_child("NotificationNotice", true, false) as Label
-	_expect(notice != null and not notice.visible, "no notification warning when scheduled_exact")
+	_expect(focus.find_child("NotificationNotice", true, false) == null, "focus screen has no notification notice")
 	_expect(bridge.scheduled.size() == 1, "notification must be scheduled on focus start")
 	_expect(int(bridge.scheduled[0][1]) == clock.utc_value + 50 * MIN, "notification trigger must be the UTC deadline")
 
@@ -272,8 +271,7 @@ func _test_notification_denied_and_unavailable() -> void:
 	_press(home.find_child("StartButton", true, false))
 	await process_frame
 	_expect(_state(ui) == "focusing", "session must start even without notification permission")
-	var notice := focus.find_child("NotificationNotice", true, false) as Label
-	_expect(notice != null and notice.visible and notice.text.contains("нет разрешения"), "permission warning must be shown, got %s" % (notice.text if notice else "<null>"))
+	_expect(focus.find_child("NotificationNotice", true, false) == null, "no permission warning text on focus screen")
 	_expect(bridge.permission_requests == 1, "bridge must request the notification permission once")
 	clock.advance(25 * MIN)
 	ui._process(0.3)
@@ -292,8 +290,7 @@ func _test_notification_denied_and_unavailable() -> void:
 	var ui2 = main2.get_node("UI")
 	_press(main2.get_node("UI/Screen").find_child("StartButton", true, false))
 	await process_frame
-	var notice2 := ui2.get_node("FocusScreen").find_child("NotificationNotice", true, false) as Label
-	_expect(notice2 != null and notice2.visible and notice2.text.contains("недоступны"), "unavailable adapter warning must be shown")
+	_expect(ui2.get_node("FocusScreen").find_child("NotificationNotice", true, false) == null, "no unavailable-adapter notice text on focus screen")
 	_expect(_state(ui2) == "focusing", "session must work without Android adapter")
 	await _free_app(main2)
 	_cleanup_dir(dir2)
@@ -315,8 +312,7 @@ func _test_recovery_and_stubs() -> void:
 	clock.advance(10 * MIN)
 	ui._process(0.3)
 	_expect((ui.get_node("FocusScreen").find_child("Timer", true, false) as Label).text == "15:00", "timer before restart must be 15:00")
-	var notice := ui.get_node("FocusScreen").find_child("NotificationNotice", true, false) as Label
-	_expect(notice.visible and notice.text.contains("задержкой"), "inexact alarm must show a delay warning")
+	_expect(ui.get_node("FocusScreen").find_child("NotificationNotice", true, false) == null, "no inexact-alarm notice text on focus screen")
 	await _free_app(main)
 
 	# "Kill" and relaunch: recovered focusing session must be restored in the UI.
@@ -389,8 +385,7 @@ func _test_lifecycle_resume_and_bridge_fallback() -> void:
 	ui.notification(NOTIFICATION_APPLICATION_PAUSED)
 	ui.notification(NOTIFICATION_APPLICATION_RESUMED)
 	await process_frame
-	var notice := focus.find_child("NotificationNotice", true, false) as Label
-	_expect(not notice.visible, "warning must clear after permission granted on resume")
+	_expect(focus.find_child("NotificationNotice", true, false) == null, "focus screen keeps no notification notice")
 	_expect(bridge.scheduled.size() == 2, "notification must be rescheduled after resume with permission")
 	# Android back on focus screen opens the cancel confirmation, never cancels silently.
 	ui.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)

@@ -25,7 +25,7 @@ const CATEGORY_COLORS := [
 ]
 
 var offset_minutes := 0
-var app_version := "0.2.0"
+var app_version := "0.2.1"
 
 var _stats = null
 var _backup = null
@@ -95,7 +95,7 @@ func _ready() -> void:
 	_apply_safe_area()
 
 
-func configure(statistics_controller, backup_controller, focus_controller, bridge, version: String = "0.2.0", update_controller = null) -> void:
+func configure(statistics_controller, backup_controller, focus_controller, bridge, version: String = "0.2.1", update_controller = null) -> void:
 	_stats = statistics_controller
 	_backup = backup_controller
 	_focus = focus_controller

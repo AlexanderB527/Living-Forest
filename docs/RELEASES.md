@@ -71,6 +71,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\test-acceptance.ps1
 4. Проверить `GET /repos/AlexanderB527/Living-Forest/releases/tags/vX.Y.Z` и `GET .../releases/{id}/assets`: тег, имя ассета, размер и SHA-256 совпадают.
 5. Внести фактические URL релиза/ассета в `CHANGELOG.md`/`docs/RELEASES.md` (или в отчёт релиза).
 
+## Релиз v0.2.1 (2026-12-29) — экран концентрации
+
+- Тег: `v0.2.1`, ветка `main`, репозиторий public.
+- Release: `https://github.com/AlexanderB527/Living-Forest/releases/tag/v0.2.1`.
+- Ассет: `living-forest-debug-0.2.1.apk`.
+- Размер: **169 994 535 байт**.
+- SHA-256: `A638F8B43354046DD2A888E12247A35A4805BD51EE276B9C5C83FAB36B472A02`.
+- Package: `com.livingforest.app`, `versionName=0.2.1`, `versionCode=3`, `minSdk=24`, `targetSdk=34`, `arm64-v8a` + `x86_64`; debug-подпись v2, тот же сертификат `7ec1c73f…`; разрешения без изменений: `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `INTERNET`, `REQUEST_INSTALL_PACKAGES`.
+- Содержимое: экран концентрации по утверждённому макету — крупный 3D-саженец на объёмной мини-диораме (плита с дёрном/почвой, `TreePreview3D.show_base=true`), подпись «Рост: N%», крупный таймер `MM:SS` с тонкой полосой прогресса внизу, кнопка «Отменить фокус»; текст про уведомления (разрешения/задержка/недоступность) полностью убран с экрана. Ошибки отмены выводятся отдельной строкой `FocusError`. Остальное как в v0.2.0 (автообновление, этапы 001–007, 3D-превью, пруд).
+- Обновление с v0.2.0: приложение само увидит `v0.2.1` (versionCode 3 > 2) и предложит скачать/установить поверх с сохранением данных.
+
 ## Релиз v0.2.0 (2026-12-29) — автообновление APK
 
 - Тег: `v0.2.0`, ветка `main`, репозиторий **public** (нужно для автообновления без токена).

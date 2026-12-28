@@ -24,7 +24,7 @@ const SystemClockScript = preload("res://src/core/system_clock.gd")
 const SaveStoreScript = preload("res://src/data/save_store.gd")
 const ForestRepositoryScript = preload("res://src/data/forest_repository.gd")
 
-const APP_VERSION := "0.2.0"
+const APP_VERSION := "0.2.1"
 const DEFAULT_STORE_DIR := "user://living_forest"
 const DURATION_PRESETS := [
 	{"focus_minutes": 15, "rest_minutes": 5},
