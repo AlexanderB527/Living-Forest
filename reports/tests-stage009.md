@@ -25,7 +25,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\test-acceptance.ps1
 | `tools/test-acceptance.ps1` (полный) | **72 PASS, 0 FAIL, 3 BLOCKED (75)**; BLOCKED только `F07-android`, `F10-android`, `D01-device`; лог `build/acceptance-stage009.log` |
 | `tests/unit/run_core_tests.gd` | **UNIT PASS: 166221 checks**, exit 0; `SCRIPT ERROR` нет (после адаптации unit-ожиданий dev-3 под авторизованный пруд в ForestField, см. замечание 1) |
 | `tests/dev_ui/test_ui_flow.gd` | **UI TEST PASS: 288 checks** |
-| `tests/dev_ui/test_diorama.gd` | **DIORAMA TEST PASS: 621 checks** |
+| `tests/dev_ui/test_diorama.gd` | **DIORAMA TEST PASS: 629 checks** (перепрогон release-ops на финальном HEAD 7dba574 после последних правок `test_diorama.gd` от dev-5; в промежуточном прогоне tester-2 — 621) |
 | `tests/dev_ui/test_stats_settings.gd` | **STATS SETTINGS TEST PASS: 182 checks** |
 | `tests/dev_ui/test_update_layout.gd` | **UPDATE LAYOUT TEST PASS: 46 checks** |
 | `tests/smoke_test.gd` | **SMOKE PASS** |
@@ -55,7 +55,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\test-acceptance.ps1
 | FS09-backup | PASS | `FS03-backup` (10 деревьев: 1 саженец + 9 взрослых тестовых, `is_test`/`growth_floor`/remainder сохранены, реэкспорт идентичен, повторный импорт идемпотентен, отказ при фокусе); `FS03-legacy+validation` (старые бэкапы/состояния без `is_test` валидны; не-bool `is_test` → `invalid_session`/`invalid_session_test_flag`); `FS03-test-all9-ui` (импорт через SettingsScreen сразу обновляет Diorama и бейдж «Ваш лес · 9»); stage_007 D02/D03/D04/D02-ui PASS. |
 | FS10-complete-ui | PASS | `FS02-ordinary-ui` (25 мин, вид, `GrownSapling`); `FS03-test-all9-ui` (1 мин, вид, RewardSummary 1 дерево, `GrownSapling` species=sp growth=1.0, пометка тестового режима — скриншоты `stage009_test_complete_*`); `FS06` kill; `test_ui_flow` 288 PASS; `test_stats_settings` 182 PASS (статистика теста +1 мин/+1 растение); ручной отдых сохранён. |
 | FS11-visual-ref | PASS (local) / BLOCKED (device) | Просмотрены 38 локальных PNG `build/screens_stage009/*` (перегенерированы 16:14) (пустой участок с плитой-срезом/прудом/камнями/подлеском без чужих деревьев; 1 саженец; 9 видов взрослых; «Мой лес» full-viewport); `ForestView` 0 текстур, ≤70 draw calls, ≤180k tris, within_budget; визуальное замечание: пруд в ring1 на пустом старте малозаметен (маленький синий фрагмент в углу) — передано dev-4/dev-5/dev-3, для FS11 достаточно факта рендера, но заметность можно усилить; Android/эмулятор не проверялся (нет устройств) — BLOCKED, не выдаётся за device-проверку. |
-| FS12-regress | PASS | unit **166221 PASS** (exit 0); dev_ui: diorama **621**, ui_flow **288**, stats_settings **182**, update_layout **46**; smoke PASS; полный harness **72 PASS / 0 FAIL / 3 BLOCKED** (75; BLOCKED только `F07-android`, `F10-android`, `D01-device`); W01–W04 9/9, A01–A05, S01–S04, D01–D04, O01 PASS; legacy-фикстуры читаются. |
+| FS12-regress | PASS | unit **166221 PASS** (exit 0); dev_ui: diorama **629**, ui_flow **288**, stats_settings **182**, update_layout **46**; smoke PASS; полный harness **72 PASS / 0 FAIL / 3 BLOCKED** (75; BLOCKED только `F07-android`, `F10-android`, `D01-device`); W01–W04 9/9, A01–A05, S01–S04, D01–D04, O01 PASS; legacy-фикстуры читаются. |
 
 ## Результаты по тестам
 
