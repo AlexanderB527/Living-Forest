@@ -71,6 +71,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\test-acceptance.ps1
 4. Проверить `GET /repos/AlexanderB527/Living-Forest/releases/tags/vX.Y.Z` и `GET .../releases/{id}/assets`: тег, имя ассета, размер и SHA-256 совпадают.
 5. Внести фактические URL релиза/ассета в `CHANGELOG.md`/`docs/RELEASES.md` (или в отчёт релиза).
 
+## Релиз v0.2.3 (2026-12-29) — исправление настроек/обновления
+
+- Тег: `v0.2.3`, ветка `main`, репозиторий public.
+- Release: `https://github.com/AlexanderB527/Living-Forest/releases/tag/v0.2.3`.
+- Ассет: `living-forest-debug-0.2.3.apk`.
+- Размер: **171 394 714 байт**.
+- SHA-256: `F58B88B954432C5C3536C3D04CF544C41078D6F56549C3EA6AB480A1D028ED3A`.
+- Package: `com.livingforest.app`, `versionName=0.2.3`, `versionCode=5`, `minSdk=24`, `targetSdk=34`, debug v2, тот же сертификат `7ec1c73f…`, разрешения без изменений.
+- Исправления: секция «Обновления» в настройках — кнопки вертикально, короткие подписи, контент не расширяет фрейм; кнопка «Обновить · vX.Y.Z» на главной открывает настройки, прокручивает к секции «Обновления» и сразу запускает загрузку APK.
+
 ## Релиз v0.2.2 (2026-12-29) — тестовый режим 1 мин
 
 - Тег: `v0.2.2`, ветка `main`, репозиторий public.

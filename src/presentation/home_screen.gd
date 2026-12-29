@@ -5,6 +5,7 @@ extends Control
 signal start_requested(duration_minutes: int, species_id: String)
 signal selection_changed(duration_minutes: int, species_id: String)
 signal navigate_requested(section: String)
+signal update_requested()
 
 const UiStyle = preload("res://src/presentation/ui_style.gd")
 const TreePreview3D = preload("res://src/presentation/tree_preview_3d.gd")
@@ -72,7 +73,7 @@ func _build() -> void:
 	_update_banner = UiStyle.make_button("Обновить", "primary", "UpdateBanner", 64)
 	_update_banner.visible = false
 	_update_banner.add_theme_font_size_override("font_size", 24)
-	_update_banner.pressed.connect(func() -> void: navigate_requested.emit("settings"))
+	_update_banner.pressed.connect(func() -> void: update_requested.emit())
 	add_child(_update_banner)
 
 	_panel_host = MarginContainer.new()

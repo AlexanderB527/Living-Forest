@@ -26,7 +26,7 @@ const CATEGORY_COLORS := [
 ]
 
 var offset_minutes := 0
-var app_version := "0.2.2"
+var app_version := "0.2.3"
 
 var _stats = null
 var _backup = null
@@ -59,7 +59,9 @@ var _update_info: Label
 var _update_status: Label
 var _update_check_button: Button
 var _update_action_button: Button
+var _update_section: Control
 var _test_focus_button: Button
+var _scroll: ScrollContainer
 
 # Category editor modal
 var _editor_modal: Control
@@ -97,7 +99,7 @@ func _ready() -> void:
 	_apply_safe_area()
 
 
-func configure(statistics_controller, backup_controller, focus_controller, bridge, version: String = "0.2.2", update_controller = null) -> void:
+func configure(statistics_controller, backup_controller, focus_controller, bridge, version: String = "0.2.3", update_controller = null) -> void:
 	_stats = statistics_controller
 	_backup = backup_controller
 	_focus = focus_controller
@@ -143,18 +145,20 @@ func _build() -> void:
 	_settings_message.visible = false
 	root.add_child(_settings_message)
 
-	var scroll := ScrollContainer.new()
-	scroll.name = "Scroll"
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	root.add_child(scroll)
+	_scroll = ScrollContainer.new()
+	_scroll.name = "Scroll"
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	root.add_child(_scroll)
 
 	_content = VBoxContainer.new()
 	_content.name = "Content"
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content.custom_minimum_size = Vector2(0, 0)
 	_content.add_theme_constant_override("separation", 12)
-	scroll.add_child(_content)
+	_scroll.add_child(_content)
 
 	_build_intervals_section()
 	_build_notifications_section()
@@ -335,23 +339,29 @@ func _render_test_mode(state: String) -> void:
 
 func _build_updates_section() -> void:
 	var box := _make_section("UpdatesSection", "Обновления")
+	_update_section = box.get_parent() as Control
 	_update_info = _label("Текущая версия: %s" % app_version, 24, UiStyle.TEXT_MUTED, "UpdateInfoLabel")
 	box.add_child(_update_info)
 	_update_status = _label("Обновления доступны в Android-приложении.", 24, UiStyle.TEXT_MUTED, "UpdateStatusLabel")
 	box.add_child(_update_status)
-	var row := HBoxContainer.new()
-	row.name = "UpdateButtons"
-	row.add_theme_constant_override("separation", 8)
-	box.add_child(row)
 	_update_check_button = _secondary_button("Проверить обновления", "UpdateCheckButton", 26)
 	_update_check_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_update_check_button.pressed.connect(_on_update_check_pressed)
-	row.add_child(_update_check_button)
+	box.add_child(_update_check_button)
 	_update_action_button = _primary_button("Скачать и установить", "UpdateActionButton", 26)
 	_update_action_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_update_action_button.visible = false
 	_update_action_button.pressed.connect(_on_update_action_pressed)
-	row.add_child(_update_action_button)
+	box.add_child(_update_action_button)
+
+
+func scroll_to_updates() -> void:
+	call_deferred("_scroll_to_updates")
+
+
+func _scroll_to_updates() -> void:
+	if _scroll != null and _update_section != null:
+		_scroll.ensure_control_visible(_update_section)
 
 
 func _build_about_section() -> void:
@@ -385,13 +395,13 @@ func apply_update_state(state: Dictionary) -> void:
 	_update_action_button.disabled = status in ["downloading", "installing"]
 	match status:
 		"available":
-			_update_action_button.text = "Скачать и установить · v%s" % latest
+			_update_action_button.text = "Скачать и установить"
 		"downloading":
 			_update_action_button.text = "Загрузка… %d%%" % int(round(progress * 100.0))
 		"ready":
 			_update_action_button.text = "Установить обновление"
 		"permission_required":
-			_update_action_button.text = "Разрешить установку и обновить"
+			_update_action_button.text = "Разрешить установку"
 		"installing":
 			_update_action_button.text = "Установщик открыт"
 		_:

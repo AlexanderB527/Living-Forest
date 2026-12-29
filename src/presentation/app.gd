@@ -24,7 +24,7 @@ const SystemClockScript = preload("res://src/core/system_clock.gd")
 const SaveStoreScript = preload("res://src/data/save_store.gd")
 const ForestRepositoryScript = preload("res://src/data/forest_repository.gd")
 
-const APP_VERSION := "0.2.2"
+const APP_VERSION := "0.2.3"
 const DEFAULT_STORE_DIR := "user://living_forest"
 const DURATION_PRESETS := [
 	{"focus_minutes": 15, "rest_minutes": 5},
@@ -113,6 +113,17 @@ func _auto_check_updates() -> void:
 		_update_controller.check_for_updates()
 
 
+func _on_update_requested() -> void:
+	_on_navigate_requested("settings")
+	if _update_controller == null:
+		return
+	var status := str(_update_controller.get_state().get("status", ""))
+	if status == "available":
+		_update_controller.download_update()
+	if _settings != null and _settings.has_method("scroll_to_updates"):
+		_settings.scroll_to_updates()
+
+
 func _on_update_state_changed(state: Dictionary) -> void:
 	if _settings != null and _settings.has_method("apply_update_state"):
 		_settings.apply_update_state(state)
@@ -171,6 +182,7 @@ func _build_ui() -> void:
 	_home.start_requested.connect(_on_start_requested)
 	_home.selection_changed.connect(_on_selection_changed)
 	_home.navigate_requested.connect(_on_navigate_requested)
+	_home.update_requested.connect(_on_update_requested)
 
 	_focus = FocusScreenScript.new()
 	_focus.name = "FocusScreen"
