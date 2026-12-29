@@ -13,6 +13,7 @@ var _species_label: Label
 var _sapling: Control
 var _minutes_caption: Label
 var _reward_label: Label
+var _mode_label: Label
 var _rest_hint: Label
 var _rest_button: Button
 var _home_button: Button
@@ -35,7 +36,7 @@ func _build() -> void:
 
 	var overlay := ColorRect.new()
 	overlay.name = "Overlay"
-	overlay.color = Color(0.031, 0.075, 0.055, 0.92)
+	overlay.color = Color(0.031, 0.075, 0.055, 0.78)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(overlay)
@@ -86,6 +87,11 @@ func _build() -> void:
 	_species_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(_species_label)
 
+	_mode_label = UiStyle.make_label("", 24, UiStyle.ACCENT, "TestModeNote")
+	_mode_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_mode_label.visible = false
+	content.add_child(_mode_label)
+
 	_reward_label = UiStyle.make_label("", 30, UiStyle.TEXT, "RewardSummary")
 	_reward_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(_reward_label)
@@ -116,14 +122,19 @@ func show_result(result: Dictionary, rest_minutes: int) -> void:
 	var minutes := int(result.get("minutes", result.get("successful_minutes", 0)))
 	_minutes_label.text = "%d мин" % minutes
 	var species_id := str(result.get("species_id", "pine"))
+	var is_test := bool(result.get("is_test", false))
 	_sapling.set("species_id", species_id)
 	_sapling.set("growth", 1.0)
 	_species_label.text = _species_name_for(species_id)
+	_mode_label.visible = is_test
+	_mode_label.text = "Тестовый режим · дерево высажено взрослым" if is_test else ""
 	var trees := int(result.get("trees_gained", result.get("reward_count", 0)))
 	var remainder_ms := int(result.get("remainder_ms", 0))
 	if trees > 0:
-		var tree_word := _plural_trees(trees)
-		_reward_label.text = "В лесу появилось %d %s" % [trees, tree_word]
+		if is_test:
+			_reward_label.text = "В лесу появилось %d %s" % [trees, _plural_trees_word(trees, "дерево", "дерева", "деревьев")]
+		else:
+			_reward_label.text = "В лесу появилось %d %s" % [trees, _plural_trees(trees)]
 	else:
 		var needed_ms := maxi(0, 1500000 - maxi(0, remainder_ms))
 		var to_next := int(ceil(float(needed_ms) / 60000.0))
@@ -147,13 +158,17 @@ func _species_name_for(id: String) -> String:
 
 
 static func _plural_trees(count: int) -> String:
+	return _plural_trees_word(count, "растение", "растения", "растений")
+
+
+static func _plural_trees_word(count: int, one: String, few: String, many: String) -> String:
 	var mod10 := count % 10
 	var mod100 := count % 100
 	if mod10 == 1 and mod100 != 11:
-		return "растение"
+		return one
 	if mod10 in [2, 3, 4] and not (mod100 in [12, 13, 14]):
-		return "растения"
-	return "растений"
+		return few
+	return many
 
 
 func _apply_safe_area() -> void:

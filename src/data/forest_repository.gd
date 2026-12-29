@@ -222,9 +222,18 @@ func commit_completed(session_id: String, end_utc_ms: int = -1, reward_ctx: Dict
 
 	var sess := FocusSession.from_dict(active)
 	var forest_raw: Dictionary = state.get("forest", {})
-	var reward := RewardPolicy.apply(int(forest_raw.get("reward_remainder_ms", 0)), sess.planned_ms, version)
-	if not reward.ok:
-		return {"ok": false, "error": str(reward.error)}
+	var reward: Dictionary
+	if sess.is_test:
+		# Тестовая сессия: 1 взрослое дерево выбранного вида, остаток R01 не меняется.
+		reward = {
+			"ok": true, "error": "", "reward_count": 1,
+			"new_remainder_ms": int(forest_raw.get("reward_remainder_ms", 0)),
+			"version": RewardPolicy.VERSION,
+		}
+	else:
+		reward = RewardPolicy.apply(int(forest_raw.get("reward_remainder_ms", 0)), sess.planned_ms, version)
+		if not reward.ok:
+			return {"ok": false, "error": str(reward.error)}
 
 	var working := state.duplicate(true)
 	var forest: Dictionary = working.get("forest", {})
@@ -240,7 +249,7 @@ func commit_completed(session_id: String, end_utc_ms: int = -1, reward_ctx: Dict
 			existing_ids[str(existing_tree.get("id", ""))] = true
 	var added_trees: Array = []
 	var reward_ids: Array = []
-	var provided_trees := typeof(trees) == TYPE_ARRAY and not trees.is_empty()
+	var provided_trees := not sess.is_test and typeof(trees) == TYPE_ARRAY and not trees.is_empty()
 	if provided_trees:
 		for raw_tree in trees:
 			if typeof(raw_tree) != TYPE_DICTIONARY:
@@ -259,7 +268,8 @@ func commit_completed(session_id: String, end_utc_ms: int = -1, reward_ctx: Dict
 	else:
 		var want_count: int = int(reward.reward_count)
 		if want_count > 0:
-			var placed: Array = TreePlacement.place_rewards(forest, sess.id, sess.species, want_count, sess.deadline_utc_ms)
+			var floor_ms: int = ForestGrowth.FULL_AGE_MS if sess.is_test else 0
+			var placed: Array = TreePlacement.place_rewards(forest, sess.id, sess.species, want_count, sess.deadline_utc_ms, floor_ms)
 			if placed.size() != want_count:
 				return {"ok": false, "error": "placement_failed"}
 			added_trees = placed.duplicate(true)

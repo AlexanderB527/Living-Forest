@@ -14,10 +14,20 @@ const ROCK_NEAR_DISTANCE := 0.9
 const HILL_HEIGHT := 0.35
 const SLOPE_EPS := 0.25
 const MAX_ROCK_RADIUS := 0.9
+## Стартовый пруд в одном из углов ring1 (вне центральной поляны r<=3.0).
+const POND_INNER := 3.0
+const POND_CENTER := 3.6
+const POND_CORE_R := 0.40
+const POND_OUTER_R := 0.50
+const POND_BOTTOM := -0.24
 
 static var _rock_cache_seed: int = -2147483647
 static var _rock_cache_version: int = -1
 static var _rock_cache: Dictionary = {}
+static var _pond_corner_seed: int = -2147483647
+static var _pond_corner_version: int = -1
+static var _pond_sx: float = 1.0
+static var _pond_sz: float = 1.0
 
 
 static func _lattice(ix: int, iz: int, seed_value: int, version: int, salt: int) -> float:
@@ -41,6 +51,30 @@ static func _value_noise(x: float, z: float, seed_value: int, version: int, salt
 	return lerpf(lerpf(a, b, u), lerpf(c, d, u), v)
 
 
+static func _pond_depth(x: float, z: float, seed_value: int, version: int) -> float:
+	if maxf(absf(x), absf(z)) <= POND_INNER:
+		return 0.0
+	if seed_value != _pond_corner_seed or version != _pond_corner_version:
+		var corner: int = ForestHash.hash_ints([seed_value, version, 733]) & 3
+		# Задний угол (-1,-1) скрыт плитой/фоном в фиксированной изометрии — переносим в передний.
+		if corner == 3:
+			corner = 0
+		_pond_sx = -1.0 if (corner & 1) != 0 else 1.0
+		_pond_sz = -1.0 if (corner & 2) != 0 else 1.0
+		_pond_corner_seed = seed_value
+		_pond_corner_version = version
+	var u: float = x * _pond_sx
+	var v: float = z * _pond_sz
+	if u <= POND_INNER or v <= POND_INNER:
+		return 0.0
+	var d: float = sqrt((u - POND_CENTER) * (u - POND_CENTER) + (v - POND_CENTER) * (v - POND_CENTER))
+	if d >= POND_OUTER_R:
+		return 0.0
+	if d <= POND_CORE_R:
+		return 1.0
+	return 1.0 - smoothstep(POND_CORE_R, POND_OUTER_R, d)
+
+
 static func height_at(x: float, z: float, seed_value: int, version: int = ForestConfig.GENERATOR_VERSION) -> float:
 	var n1: float = _value_noise(x * 0.14, z * 0.14, seed_value, version, 21)
 	var n2: float = _value_noise(x * 0.31, z * 0.31, seed_value, version, 22)
@@ -50,7 +84,11 @@ static func height_at(x: float, z: float, seed_value: int, version: int = Forest
 	var meadow: float = 0.15 * _value_noise(x * 0.45, z * 0.45, seed_value, version, 24)
 	var r: float = max(absf(x), absf(z))
 	var t: float = smoothstep(MEADOW_FULL_R, MEADOW_BLEND_R, r)
-	return lerpf(meadow, outer, t)
+	var base: float = lerpf(meadow, outer, t)
+	var depth: float = _pond_depth(x, z, seed_value, version)
+	if depth > 0.0:
+		return lerpf(base, POND_BOTTOM, depth)
+	return base
 
 
 static func _is_water(x: float, z: float, seed_value: int, version: int) -> bool:
@@ -176,3 +214,5 @@ static func clear_cache() -> void:
 	_rock_cache.clear()
 	_rock_cache_seed = -2147483647
 	_rock_cache_version = -1
+	_pond_corner_seed = -2147483647
+	_pond_corner_version = -1

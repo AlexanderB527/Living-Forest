@@ -524,7 +524,7 @@ func _test_backup_flow() -> void:
 	_expect((settings.find_child("ImportWarningLabel", true, false) as Label).text.contains("будет заменено"), "import warning about replacement shown")
 	var summary_text: String = settings.get_import_summary_text()
 	_expect(summary_text.contains("Сессий: 1") and summary_text.contains("Деревьев: 1"), "import preview summary must show counts: %s" % summary_text)
-	_expect(summary_text.contains("Версия приложения: 0.3.0") and summary_text.contains("Экспортировано:"), "import preview shows version/date")
+	_expect(summary_text.contains("Версия приложения: 0.4.0") and summary_text.contains("Экспортировано:"), "import preview shows version/date")
 	_expect(summary_text.contains("завершено 1") and summary_text.contains("отменено 0"), "import preview shows completed/cancelled breakdown")
 	_press(settings.find_child("ImportCancelButton", true, false))
 	await process_frame
@@ -631,8 +631,26 @@ func _test_test_focus_mode() -> void:
 	_clock.advance(30000)
 	app._process(0.3)
 	await process_frame
+	await process_frame
 	_expect(app.controller.get_state_name() == "completed", "test focus completes in 1 minute")
-	_expect(int(app.controller.get_snapshot().get("reward_remainder_ms", 0)) == MIN, "test focus reward follows R01 (60s remainder)")
+	var after: Dictionary = app.controller.get_snapshot()
+	_expect(int(after.get("reward_remainder_ms", -1)) == 0, "test focus does not touch R01 remainder")
+	_expect(int(after.get("tree_count", 0)) == 1, "test focus plants exactly 1 tree")
+	var tree: Dictionary = after.get("forest", {}).get("trees", [])[0]
+	_expect(int(tree.get("growth_floor", 0)) == ForestGrowth.FULL_AGE_MS, "test tree is fully adult (growth_floor=FULL_AGE_MS)")
+	var complete: Control = app.get_node("CompleteScreen")
+	_expect(complete.visible, "completion screen opens after test focus")
+	_expect((complete.find_child("RewardSummary", true, false) as Label).text.contains("1 дерево"), "completion shows +1 tree for test focus")
+	_expect((complete.find_child("TestModeNote", true, false) as Label).visible, "completion shows test mode note")
+	# Statistics count the test session as 1 successful minute and 1 plant.
+	_press(complete.find_child("CompleteHomeButton", true, false))
+	await process_frame
+	_press(home.find_child("NavStatistics", true, false))
+	await process_frame
+	await process_frame
+	var stats_screen: Control = app.get_node("StatisticsScreen")
+	_expect((stats_screen.find_child("TotalTime", true, false) as Label).text == "1 мин", "test focus adds 1 successful minute to statistics")
+	_expect((stats_screen.find_child("PlantsCount", true, false) as Label).text.contains("1"), "test focus adds 1 plant to statistics")
 	await _free_app(app)
 	_cleanup_dir(dir)
 

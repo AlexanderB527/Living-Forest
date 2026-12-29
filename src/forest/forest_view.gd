@@ -20,6 +20,7 @@ const GROUND_LOD0_MAX_RING := 2
 var _material: Material
 var _ground_lod0: MeshInstance3D
 var _ground_lod1: MeshInstance3D
+var _plinth: MeshInstance3D
 var _water: MeshInstance3D
 var _rocks: MultiMeshInstance3D
 var _undergrowth_root: Node3D
@@ -30,6 +31,9 @@ var _info: Dictionary = {}
 var _last_forest: Dictionary = {}
 var _last_now: int = 0
 var _built_chunks: Array = []
+var _field_rocks: Array = []
+var _rim_rocks: Array = []
+var _rock_mesh: ArrayMesh = null
 
 
 func _init() -> void:
@@ -53,6 +57,13 @@ func _ensure_nodes() -> void:
 		add_child(_ground_lod1)
 	_ground_lod1.material_override = _material
 	_ground_lod1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_plinth = get_node_or_null("Plinth") as MeshInstance3D
+	if _plinth == null:
+		_plinth = MeshInstance3D.new()
+		_plinth.name = "Plinth"
+		add_child(_plinth)
+	_plinth.material_override = _material
+	_plinth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_water = get_node_or_null("Water") as MeshInstance3D
 	if _water == null:
 		_water = MeshInstance3D.new()
@@ -90,6 +101,7 @@ static func _mesh_tris(mesh: Mesh) -> int:
 func _clear_node_meshes() -> void:
 	_ground_lod0.mesh = null
 	_ground_lod1.mesh = null
+	_plinth.mesh = null
 	_water.mesh = null
 	_rocks.multimesh = null
 	for child in _undergrowth_root.get_children():
@@ -107,7 +119,7 @@ func clear_forest() -> void:
 	_ensure_nodes()
 	_clear_node_meshes()
 	visible = false
-	_info = {"showcase": true, "tree_count": 0, "triangles": 0, "draw_calls_estimate": 0, "mesh_instances": 0}
+	_info = {"showcase": false, "tree_count": 0, "triangles": 0, "draw_calls_estimate": 0, "mesh_instances": 0, "species_counts": ForestBatchesScript.empty_species_counts()}
 	_last_forest = {}
 
 
@@ -127,19 +139,20 @@ func _rebuild_world(seed_value: int, version: int, ring: int) -> void:
 	_ground_lod1.mesh = outer_mesh
 	_ground_lod1.visible = outer_mesh != null
 	var bounds: Dictionary = ForestConfig.bounds_for_ring(ring)
-	var water_step: float = 0.5 if ring <= 2 else 1.0
+	# Вода рисуется только там, где её даёт ForestField (height_at < WATER_LEVEL); мелкий шаг у ближних колец.
+	var water_step: float = 0.25 if ring <= 2 else (0.5 if ring <= 4 else 1.0)
 	var water_mesh = ChunkMesherScript.build_water_mesh(seed_value, version, bounds, water_step)
 	_water.mesh = water_mesh
 	_water.visible = water_mesh != null
-	# Скалы: один MultiMesh (<= 200 инстансов, один draw call).
-	var rock_mesh: ArrayMesh = ChunkMesherScript.build_rock_mesh()
-	var rock_transforms: Array = ChunkMesherScript.build_rock_instances(seed_value, version, _built_chunks, ChunkMesherScript.MAX_ROCKS)
-	if rock_transforms.is_empty():
-		_rocks.multimesh = null
-		_rocks.visible = false
-	else:
-		_rocks.multimesh = ForestBatchesScript.build_multimesh(rock_mesh, rock_transforms)
-		_rocks.visible = true
+	var plinth_mesh: ArrayMesh = ChunkMesherScript.build_plinth_mesh(seed_value, version, bounds)
+	_plinth.mesh = plinth_mesh
+	_plinth.visible = plinth_mesh != null
+	# Скалы: один MultiMesh (<= 200 инстансов, один draw call): кластеры поля + мелкие камни по кромке ring1.
+	_rock_mesh = ChunkMesherScript.build_rock_mesh()
+	var rim_budget := 8
+	_field_rocks = ChunkMesherScript.build_rock_instances(seed_value, version, _built_chunks, maxi(0, ChunkMesherScript.MAX_ROCKS - rim_budget))
+	_rim_rocks = _build_rim_rock_transforms(seed_value, version, bounds)
+	_apply_rock_instances([])
 	# Подлесок: MultiMesh по видам (<= 7 draw calls), внешние кольца разрежены.
 	for child in _undergrowth_root.get_children():
 		_undergrowth_root.remove_child(child)
@@ -156,6 +169,59 @@ func _rebuild_world(seed_value: int, version: int, ring: int) -> void:
 		_undergrowth_root.add_child(node)
 	_built_ring = ring
 	_world_key = "%d:%d:%d" % [seed_value, version, ring]
+
+
+## Мелкие камни-декор по кромке участка (ring1 визуально плотнее, §2.6); вне посадки, отсекаются у стволов.
+static func _build_rim_rock_transforms(seed_value: int, version: int, bounds: Dictionary) -> Array:
+	var min_x: float = float(bounds.min_x)
+	var max_x: float = float(bounds.max_x)
+	var min_z: float = float(bounds.min_z)
+	var max_z: float = float(bounds.max_z)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = absi(ForestHash.hash_ints([seed_value, version, 823])) + 1
+	var transforms: Array = []
+	var edges: Array = [
+		{"a": Vector2(min_x, max_z), "b": Vector2(max_x, max_z), "out": Vector2(0.0, 1.0)},
+		{"a": Vector2(max_x, max_z), "b": Vector2(max_x, min_z), "out": Vector2(1.0, 0.0)},
+		{"a": Vector2(max_x, min_z), "b": Vector2(min_x, min_z), "out": Vector2(0.0, -1.0)},
+		{"a": Vector2(min_x, min_z), "b": Vector2(min_x, max_z), "out": Vector2(-1.0, 0.0)},
+	]
+	for edge in edges:
+		var a: Vector2 = edge["a"]
+		var b: Vector2 = edge["b"]
+		var out: Vector2 = edge["out"]
+		for k in 2:
+			var t: float = (float(k) + rng.randf_range(0.2, 0.8)) / 2.0
+			var p: Vector2 = a.lerp(b, t) - out * rng.randf_range(0.10, 0.17)
+			var rad: float = rng.randf_range(0.10, 0.19)
+			var y: float = ForestField.height_at(p.x, p.y, seed_value, version) - 0.02
+			var yaw: float = rng.randf() * TAU
+			var basis := Basis(Vector3.UP, yaw).scaled(Vector3(rad / 0.5, rad * 0.75 / 0.30, rad * 0.85 / 0.5))
+			transforms.append(Transform3D(basis, Vector3(p.x, y, p.y)))
+	return transforms
+
+
+func _apply_rock_instances(trees_raw: Array) -> void:
+	var transforms: Array = _field_rocks.duplicate()
+	for rim_xf in _rim_rocks:
+		var pos: Vector3 = (rim_xf as Transform3D).origin
+		var blocked := false
+		for raw in trees_raw:
+			if typeof(raw) != TYPE_DICTIONARY:
+				continue
+			var dx: float = float(raw.get("x", 0.0)) - pos.x
+			var dz: float = float(raw.get("z", 0.0)) - pos.z
+			if dx * dx + dz * dz < 0.32 * 0.32:
+				blocked = true
+				break
+		if not blocked:
+			transforms.append(rim_xf)
+	if transforms.is_empty() or _rock_mesh == null:
+		_rocks.multimesh = null
+		_rocks.visible = false
+	else:
+		_rocks.multimesh = ForestBatchesScript.build_multimesh(_rock_mesh, transforms)
+		_rocks.visible = true
 
 
 static func _compute_fit_bounds(aabb: AABB) -> Rect2:
@@ -179,29 +245,32 @@ static func _compute_fit_bounds(aabb: AABB) -> Rect2:
 
 func sync_from_state(forest_state: Dictionary, now_utc_ms: int = -1) -> Dictionary:
 	_ensure_nodes()
-	var trees_raw = forest_state.get("trees", []) if typeof(forest_state) == TYPE_DICTIONARY else []
-	if typeof(trees_raw) != TYPE_ARRAY or (trees_raw as Array).is_empty():
-		clear_forest()
-		return _info
+	var state: Dictionary = forest_state if typeof(forest_state) == TYPE_DICTIONARY else {}
+	var trees_raw = state.get("trees", [])
+	if typeof(trees_raw) != TYPE_ARRAY:
+		trees_raw = []
+	# Единый источник: даже при 0 деревьев показывается реальный участок (террейн/вода/подлесок/скалы).
 	visible = true
 	var now_ms: int = now_utc_ms if now_utc_ms > 0 else int(Time.get_unix_time_from_system() * 1000.0)
-	_last_forest = forest_state.duplicate(true)
+	_last_forest = state.duplicate(true)
 	_last_now = now_ms
-	var seed_value: int = int(forest_state.get("seed", 0))
-	var version: int = int(forest_state.get("generator_version", ForestConfig.GENERATOR_VERSION))
-	var ring: int = ForestConfig.ring_for_bounds(forest_state.get("bounds", {}))
-	if ring < 1:
-		ring = ForestConfig.required_ring(trees_raw.size())
+	var seed_value: int = int(state.get("seed", 0))
+	var version: int = int(state.get("generator_version", ForestConfig.GENERATOR_VERSION))
+	var ring: int = ForestConfig.ring_for_bounds(state.get("bounds", {}))
+	ring = max(ring, ForestConfig.required_ring(trees_raw.size()))
+	ring = max(ring, int(ForestState.cover_ring(trees_raw)))
 	ring = max(1, ring)
 	var world_key := "%d:%d:%d" % [seed_value, version, ring]
 	if world_key != _world_key:
 		_rebuild_world(seed_value, version, ring)
-	var tree_stats: Dictionary = ForestBatchesScript.apply(_trees_root, trees_raw, forest_state, now_ms, _material)
+	_apply_rock_instances(trees_raw)
+	var tree_stats: Dictionary = ForestBatchesScript.apply(_trees_root, trees_raw, state, now_ms, _material)
 
 	# Метрики/бюджеты.
 	var ground0_tris: int = _mesh_tris(_ground_lod0.mesh) if _ground_lod0.visible else 0
 	var ground1_tris: int = _mesh_tris(_ground_lod1.mesh) if _ground_lod1.visible else 0
 	var water_tris: int = _mesh_tris(_water.mesh) if _water.visible else 0
+	var plinth_tris: int = _mesh_tris(_plinth.mesh) if _plinth.visible else 0
 	var rock_tris: int = 0
 	if _rocks.visible and _rocks.multimesh != null:
 		rock_tris = _mesh_tris(_rocks.multimesh.mesh) * _rocks.multimesh.instance_count
@@ -220,15 +289,17 @@ func sync_from_state(forest_state: Dictionary, now_utc_ms: int = -1) -> Dictiona
 		draw_calls += 1
 	if _ground_lod1.visible:
 		draw_calls += 1
+	if _plinth.visible:
+		draw_calls += 1
 	if _water.visible:
 		draw_calls += 1
 	if _rocks.visible:
 		draw_calls += 1
 	draw_calls += ug_nodes + batches
-	var base_tris: int = ground0_tris + ground1_tris + water_tris + rock_tris + ug_tris
+	var base_tris: int = ground0_tris + ground1_tris + plinth_tris + water_tris + rock_tris + ug_tris
 	var total_tris: int = base_tris + tree_tris
 
-	# AABB леса и проекция для auto-fit камеры.
+	# AABB леса и проекция для auto-fit камеры (расширяется вместе с кольцом территории).
 	var bounds: Dictionary = ForestConfig.bounds_for_ring(ring)
 	var min_x: float = float(bounds.min_x)
 	var max_x: float = float(bounds.max_x)
@@ -248,16 +319,20 @@ func sync_from_state(forest_state: Dictionary, now_utc_ms: int = -1) -> Dictiona
 			else:
 				for i in range(mm2.instance_count):
 					max_height = maxf(max_height, mm2.mesh.get_aabb().size.y)
-	var aabb := AABB(Vector3(min_x, -0.35, min_z), Vector3(max_x - min_x, max_height + 0.35, max_z - min_z))
+	var min_y: float = ChunkMesherScript.PLINTH_BOTTOM_Y if _plinth.visible else -0.35
+	var aabb := AABB(Vector3(min_x, min_y, min_z), Vector3(max_x - min_x, max_height - min_y, max_z - min_z))
 	var fit_bounds: Rect2 = _compute_fit_bounds(aabb)
+	var tree_count: int = int(tree_stats.get("instance_count", 0))
 	_info = {
 		"showcase": false,
-		"tree_count": int(tree_stats.get("instance_count", 0)),
+		"empty": tree_count == 0,
+		"tree_count": tree_count,
 		"species_counts": tree_stats.get("species_counts", ForestBatchesScript.empty_species_counts()),
 		"triangles": total_tris,
 		"triangles_base": base_tris,
 		"triangles_trees": tree_tris,
 		"triangles_ground": ground0_tris + ground1_tris,
+		"triangles_plinth": plinth_tris,
 		"triangles_water": water_tris,
 		"triangles_rocks": rock_tris,
 		"triangles_undergrowth": ug_tris,
@@ -279,7 +354,7 @@ func sync_from_state(forest_state: Dictionary, now_utc_ms: int = -1) -> Dictiona
 
 
 func refresh_growth(now_utc_ms: int) -> Dictionary:
-	if _last_forest.is_empty() or _last_forest.get("trees", []).is_empty():
+	if _last_forest.is_empty():
 		return _info
 	return sync_from_state(_last_forest, now_utc_ms)
 

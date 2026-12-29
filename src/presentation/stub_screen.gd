@@ -66,7 +66,7 @@ func _build() -> void:
 	_section_title.add_theme_constant_override("outline_size", 8)
 	header.add_child(_section_title)
 
-	_badge = UiStyle.make_label("Демо-участок", 24, UiStyle.TEXT_MUTED, "ForestBadge")
+	_badge = UiStyle.make_label("Ваш лес · 0", 24, UiStyle.ACCENT, "ForestBadge")
 	_badge.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_badge.add_theme_color_override("font_outline_color", Color(0.03, 0.07, 0.05, 0.8))
@@ -99,7 +99,7 @@ func _build() -> void:
 	_column.add_child(_back_button)
 
 
-func show_section(section: String, showcase: bool = true, tree_count: int = 0) -> void:
+func show_section(section: String, tree_count: int = 0) -> void:
 	if not _built:
 		return
 	_section = section
@@ -111,12 +111,8 @@ func show_section(section: String, showcase: bool = true, tree_count: int = 0) -
 			_hint.visible = true
 			_badge.visible = true
 			_section_title.text = "Мой лес"
-			if showcase:
-				_badge.text = "Демо-участок"
-				_badge.add_theme_color_override("font_color", UiStyle.TEXT_MUTED)
-			else:
-				_badge.text = "Ваш лес · %d" % tree_count
-				_badge.add_theme_color_override("font_color", UiStyle.ACCENT)
+			_badge.text = "Ваш лес · %d" % maxi(0, tree_count)
+			_badge.add_theme_color_override("font_color", UiStyle.ACCENT)
 		"statistics":
 			_show_stub("Статистика", "Подробная статистика по дням, неделям и месяцам, история сессий и категории появятся на этапе 006. Прерванные сессии не входят в успешные минуты.")
 		"settings":

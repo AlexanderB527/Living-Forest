@@ -6,7 +6,7 @@ class_name ForestGrowth
 const GROWTH_DAYS := 7.0
 const DAY_MS := 86_400_000
 const FULL_AGE_MS := 604_800_000 # 7 * DAY_MS
-const SPROUT_BASE_SCALE := 0.28
+const SPROUT_BASE_SCALE := 0.50
 const BASE_SCALES := {
 	"pine": 1.0,
 	"spruce": 1.05,

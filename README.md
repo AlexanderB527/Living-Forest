@@ -1,6 +1,6 @@
 # Living Forest
 Android-first, офлайн-приложение концентрации с живым геометрическим Low Poly лесом (Godot 4.4.1, GDScript, Kotlin-плагин Android).
-Репозиторий: `https://github.com/AlexanderB527/Living-Forest` (public). Реализованы этапы 001–007 и доработки v0.2–v0.3: автообновление APK, тестовая длительность 1 мин (чип «1 мин · тест» на главной и кнопка в настройках, R01 без изменений), все 9 пород деревьев (`pine, spruce, oak, birch, maple, willow, larch, rowan, cherry`) с 3D-моделями. Исходники и воспроизводимая локальная сборка в репозитории, готовый debug APK публикуется в GitHub Releases (текущий релиз — `v0.3.0`, см. `docs/RELEASES.md` и `CHANGELOG.md`).
+Репозиторий: `https://github.com/AlexanderB527/Living-Forest` (public). Реализованы этапы 001–007 и доработки v0.2–v0.4: автообновление APK; единый реальный лес из `ForestState` на главной и в «Мой лес» (без showcase/«Демо-участок», пустой старт — природный участок с детерминированным прудом ring1); тестовая длительность 1 мин (чип «1 мин · тест» на главной и кнопка в настройках; тестовая сессия высаживает 1 взрослое дерево выбранного вида, обычные сессии R01/R02 без изменений); все 9 пород деревьев (`pine, spruce, oak, birch, maple, willow, larch, rowan, cherry`) с 3D-моделями. Исходники и воспроизводимая локальная сборка в репозитории, готовый debug APK публикуется в GitHub Releases (текущий релиз — `v0.4.0`, см. `docs/RELEASES.md` и `CHANGELOG.md`).
 ## Как использовать
 1. Разместить эту папку в отдельном Git-репозитории, открыть её в OpenCode.
 2. Прочитать AGENTS.md, docs/DECISIONS.md, docs/PRODUCT_SPEC.md, docs/VISUAL_DESIGN_SPEC.md и оригиналы в references/.
@@ -25,3 +25,4 @@ Android-first, офлайн-приложение концентрации с ж�
 - CHANGELOG.md — журнал изменений проекта.
 - docs/RELEASES.md — правила версионирования APK, теги/Release и проверка сборки.
 - docs/STAGE_008_TEST_SPECIES.md — контракт тестовой длительности 1 мин и 9 пород деревьев; reports/tests-stage008.md — приёмочные тесты этапа 008.
+- docs/STAGE_009_FOREST_SYNC.md — контракт ForestSync (единый реальный лес, тестовое взрослое дерево, пруд ring1); reports/tests-stage009.md — приёмочные тесты этапа 009.

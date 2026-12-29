@@ -139,6 +139,8 @@ static func validate(state) -> Dictionary:
 			completed_ids[sid] = true
 		if not LFValidation.validate_species(session.get("species", "")).ok:
 			return _fail("invalid_session_species")
+		if session.has("is_test") and typeof(session.is_test) != TYPE_BOOL:
+			return _fail("invalid_session_test_flag")
 		if str(session.get("reward_policy_version", "")) != RewardPolicy.VERSION:
 			return _fail("unknown_policy_version")
 		var reward_ids = session.get("reward_ids", null)
@@ -181,6 +183,8 @@ static func validate(state) -> Dictionary:
 			return _fail("active_session_end_must_be_minus_one")
 		if not LFValidation.validate_species(a.get("species", "")).ok:
 			return _fail("invalid_session_species")
+		if a.has("is_test") and typeof(a.is_test) != TYPE_BOOL:
+			return _fail("invalid_session_test_flag")
 		if str(a.get("reward_policy_version", "")) != RewardPolicy.VERSION:
 			return _fail("unknown_policy_version")
 		if typeof(a.get("reward_ids")) != TYPE_ARRAY or not a.reward_ids.is_empty():

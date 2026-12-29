@@ -123,7 +123,7 @@ static func run_hash_config_growth_field(t) -> void:
 	var scale30: float = ForestGrowth.visual_scale(30 * DAY, "pine")
 	t.check(scale0 < scale1 and scale1 < scale7, "visual scale monotonic")
 	t.eq(scale7, scale30, "visual scale clamps at 7d")
-	t.check(absf(scale0 - 0.28) < 0.0001, "sprout base scale 0.28")
+	t.check(absf(scale0 - 0.50) < 0.0001, "sprout base scale 0.50")
 	t.check(ForestGrowth.visual_scale(7 * DAY, "oak") > ForestGrowth.visual_scale(7 * DAY, "pine"), "oak scale > pine")
 	t.check(ForestGrowth.visual_scale(7 * DAY, "birch") < ForestGrowth.visual_scale(7 * DAY, "pine"), "birch scale < pine")
 
@@ -197,6 +197,25 @@ static func run_hash_config_growth_field(t) -> void:
 					t.check(not (absf(px) <= 1.5 and absf(pz) <= 1.5), "no rock in central square")
 	t.check(water_found > 0, "water exists in generated world samples")
 	t.check(rock_found > 0, "rocks exist in generated world samples")
+
+	t.begin("forest/field deterministic start pond in ring1 corner for any seed")
+	for seed_p in [0, 1, 6, 42, 99, 777, 4242, 12345]:
+		var pond_cells := 0
+		for ix in range(16):
+			for iz in range(16):
+				var px: float = -4.0 + (float(ix) + 0.5) * 0.5
+				var pz: float = -4.0 + (float(iz) + 0.5) * 0.5
+				if max(absf(px), absf(pz)) <= 3.0:
+					continue
+				if ForestField.is_water(px, pz, seed_p, 2):
+					pond_cells += 1
+		t.check(pond_cells >= 3 and pond_cells <= 5, "seed %d ring1 pond has 3..5 water cells (got %d)" % [seed_p, pond_cells])
+		t.check(not ForestField.is_water(0.0, 0.0, seed_p, 2), "seed %d pond not in central meadow" % seed_p)
+		var f_pond: Dictionary = ForestState.defaults(seed_p)
+		t.eq(TreePlacement.place_trees(f_pond, 12, "pine", BASE_UTC, "pond").size(), 12, "seed %d 12 trees still fit ring1 with pond" % seed_p)
+		for tr in f_pond.trees:
+			t.check(not ForestField.is_water(float(tr.x), float(tr.z), seed_p, 2), "seed %d tree avoids pond" % seed_p)
+		t.check(float(ForestField.height_at(3.25, 3.25, seed_p, 2)) < ForestField.WATER_LEVEL or not ForestField.is_water(3.25, 3.25, seed_p, 2), "seed %d pond cell water height below level" % seed_p)
 
 	t.begin("forest/field land fraction >=55% per ring, no all-water chunk")
 	for seed_i in [SEED, 1, 777]:

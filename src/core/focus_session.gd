@@ -37,6 +37,7 @@ var reward_policy_version: String = DEFAULT_POLICY_VERSION
 var monotonic_anchor_ms: int = 0
 var boot_id: String = "unknown"
 var cancel_reason: String = ""
+var is_test: bool = false
 
 
 func successful_ms() -> int:
@@ -64,6 +65,7 @@ func to_dict() -> Dictionary:
 		"monotonic_anchor_ms": monotonic_anchor_ms,
 		"boot_id": boot_id,
 		"cancel_reason": cancel_reason,
+		"is_test": is_test,
 		"successful_ms": successful_ms(),
 	}
 
@@ -94,6 +96,8 @@ static func from_dict(data: Dictionary) -> FocusSession:
 	var boot := str(data.get("boot_id", "unknown"))
 	s.boot_id = boot if boot != "" else "unknown"
 	s.cancel_reason = str(data.get("cancel_reason", ""))
+	var raw_test = data.get("is_test", false)
+	s.is_test = typeof(raw_test) == TYPE_BOOL and raw_test
 	return s
 
 

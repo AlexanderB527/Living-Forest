@@ -280,7 +280,7 @@ func _build_source_mixed(t, case_id: String) -> Dictionary:
 		t.ok(res.get("ok", false), "source start %s ok" % sp)
 		clock.advance(25 * MIN)
 		fc.reconcile()
-	# 1-минутная тестовая сессия: remainder 60000, 0 новых деревьев, новый вид в истории.
+	# 1-минутная тестовая сессия: 1 взрослое дерево cherry, remainder не меняется, is_test в истории.
 	var t1: Dictionary = fc.start_focus("cherry", MIN, "")
 	t.ok(t1.get("ok", false), "source start 1-min cherry ok")
 	clock.advance(MIN)
@@ -292,15 +292,15 @@ func _build_source_mixed(t, case_id: String) -> Dictionary:
 
 
 func _backup_roundtrip(t) -> void:
-	t.begin("SP08-backup", "Backup export/import roundtrip: 9 видов, 1-мин сессия planned_ms=60000, remainder 60000, настройки")
+	t.begin("SP08-backup", "Backup export/import roundtrip: 9 видов + тестовое взрослое дерево, 1-мин сессия planned_ms=60000/is_test, remainder 0, настройки")
 	var src = _build_source_mixed(t, "SP08_src")
 	var src_repo: ForestRepository = src.repo
 	var src_fc: FocusController = src.fc
 	var src_stats: StatisticsController = src.stats
 	var now: int = int(src.now)
 	var src_state: Dictionary = src_repo.get_state()
-	t.eq(src_repo.get_tree_count(), 9, "source: 9 trees")
-	t.eq(src_repo.get_remainder_ms(), MIN, "source: remainder 60000")
+	t.eq(src_repo.get_tree_count(), 10, "source: 10 trees (9 ordinary + 1 test)")
+	t.eq(src_repo.get_remainder_ms(), 0, "source: test session does not change remainder (0)")
 	t.eq(src_repo.get_history().size(), 10, "source: history 10")
 	var src_backup := BackupController.new(src_repo, src_fc, func(): return now)
 	var exp: Dictionary = src_backup.build_export_text("0.2.4")
@@ -308,9 +308,9 @@ func _backup_roundtrip(t) -> void:
 	var text: String = str(exp.get("text", ""))
 	var env: Dictionary = JSON.parse_string(text)
 	t.eq(str(env.format), "living-forest-backup", "envelope format")
-	t.eq(int(env.metadata.treesCount), 9, "metadata treesCount 9")
+	t.eq(int(env.metadata.treesCount), 10, "metadata treesCount 10")
 	t.eq(int(env.metadata.sessionsCount), 10, "metadata sessionsCount 10")
-	t.eq(int(env.metadata.rewardRemainderMs), MIN, "metadata rewardRemainderMs 60000")
+	t.eq(int(env.metadata.rewardRemainderMs), 0, "metadata rewardRemainderMs 0")
 	t.eq(BackupCodec.payload_checksum(env.payload), str(env.checksum.value), "checksum matches payload")
 	var parsed: Dictionary = BackupCodec.parse_and_validate(text, now, BackupCodec.LIMITS)
 	t.eq(parsed.get("ok", false), true, "parse_and_validate ok: %s" % str(parsed.get("error", "")))
@@ -326,7 +326,7 @@ func _backup_roundtrip(t) -> void:
 	var before_bytes: String = FileAccess.get_file_as_string(target_ctx.path)
 	var prep: Dictionary = tbackup.prepare_import(text)
 	t.eq(prep.get("ok", false), true, "prepare_import ok: %s" % str(prep.get("error", "")))
-	t.eq(int(prep.summary.treesCount), 9, "preview treesCount 9")
+	t.eq(int(prep.summary.treesCount), 10, "preview treesCount 10")
 	t.eq(int(prep.summary.sessionsCount), 10, "preview sessionsCount 10")
 	t.eq(FileAccess.get_file_as_string(target_ctx.path), before_bytes, "prepare_import does not touch state.json")
 	var conf: Dictionary = tbackup.confirm_import(str(prep.get("token", "")))
@@ -335,14 +335,19 @@ func _backup_roundtrip(t) -> void:
 	t.eq(_norm(tstate.sessions), _norm(src_state.sessions), "imported sessions equal source")
 	t.eq(_norm(tstate.forest.trees), _norm(src_state.forest.trees), "imported trees equal source")
 	t.eq(_norm(tstate.settings), _norm(src_state.settings), "imported settings equal source")
-	t.eq(int(tstate.forest.reward_remainder_ms), MIN, "imported remainder 60000")
+	t.eq(int(tstate.forest.reward_remainder_ms), 0, "imported remainder 0")
 	t.eq(str(tstate.settings.selected_species), "cherry", "imported selected_species cherry")
 	var imported_trees: Array = tstate.forest.trees
 	var imp_species := {}
+	var adult_cherry := 0
 	for tr in imported_trees:
 		imp_species[str(tr.species)] = int(imp_species.get(str(tr.species), 0)) + 1
+		if str(tr.species) == "cherry" and int(tr.growth_floor) == ForestGrowth.FULL_AGE_MS:
+			adult_cherry += 1
 	for sp in ALL_SPECIES:
-		t.eq(int(imp_species.get(sp, 0)), 1, "imported forest has species %s" % sp)
+		var expected_count: int = 2 if sp == "cherry" else 1
+		t.eq(int(imp_species.get(sp, 0)), expected_count, "imported forest has species %s x%d" % [sp, expected_count])
+	t.eq(adult_cherry, 1, "imported test cherry tree is fully grown")
 	var session_60 := {}
 	for s in tstate.sessions:
 		if int(s.planned_ms) == MIN and str(s.status) == "completed":
@@ -351,6 +356,8 @@ func _backup_roundtrip(t) -> void:
 	if not session_60.is_empty():
 		t.eq(int(session_60.successful_ms), MIN, "imported 1-min session successful_ms 60000")
 		t.eq(str(session_60.species), "cherry", "imported 1-min session species cherry")
+		t.eq(bool(session_60.get("is_test", false)), true, "imported 1-min session is_test=true")
+		t.eq(int(session_60.reward_count), 1, "imported 1-min session reward_count 1")
 	t.eq(tfc.get_state_name(), "idle", "focus controller idle after import")
 	var tstats := StatisticsController.new(trepo, tfc)
 	t.eq(_norm(tstats.get_statistics("month", now, 0)), _norm(src_stats.get_statistics("month", now, 0)), "statistics equal source after import")

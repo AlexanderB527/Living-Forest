@@ -54,7 +54,7 @@ static func run_tree_meshes_and_chunks(t) -> void:
 	t.begin("visual/chunk mesher ground/water/rocks")
 	var g0: ArrayMesh = ChunkMesher.build_ground_mesh(12345, 2, 0, 0, 0)
 	var g1: ArrayMesh = ChunkMesher.build_ground_mesh(12345, 2, 0, 0, 1)
-	t.eq(_mesh_tris(g0), 128, "ground chunk LOD0 = 8x8 cells = 128 tris")
+	t.eq(_mesh_tris(g0), 512, "ground chunk LOD0 = 16x16 cells = 512 tris")
 	t.eq(_mesh_tris(g1), 32, "ground chunk LOD1 = 4x4 cells = 32 tris")
 	t.check(g0.get_aabb().size.x > 3.99 and g0.get_aabb().size.x < 4.01, "ground chunk 4m width")
 	t.check(g0.get_aabb().size.z > 3.99 and g0.get_aabb().size.z < 4.01, "ground chunk 4m depth")
@@ -62,7 +62,7 @@ static func run_tree_meshes_and_chunks(t) -> void:
 	t.check(g0.get_faces() == g0_again.get_faces(), "ground mesh deterministic")
 	var inner: Array = [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0)]
 	var merged: ArrayMesh = ChunkMesher.build_ground_mesh_for_chunks(12345, 2, inner, 0)
-	t.eq(_mesh_tris(merged), 4 * 128, "merged ground 4 chunks = 512 tris")
+	t.eq(_mesh_tris(merged), 4 * 512, "merged ground 4 chunks = 2048 tris")
 	var water: ArrayMesh = ChunkMesher.build_water_mesh(1, 2, ForestConfig.bounds_for_ring(3), 1.0)
 	t.check(water != null, "seed 1 ring3 has water mesh")
 	if water != null:
@@ -131,8 +131,10 @@ static func run_forest_view_budgets(t) -> void:
 	var view := ForestView.new()
 	add_child_safe(view)
 	var empty_info: Dictionary = view.sync_from_state({}, BASE_UTC)
-	t.eq(empty_info.get("showcase", false), true, "empty forest -> showcase info")
-	t.eq(view.visible, false, "empty forest view hidden")
+	t.eq(empty_info.get("showcase", true), false, "empty forest -> not showcase")
+	t.eq(view.visible, true, "empty forest view visible")
+	t.eq(int(empty_info.get("tree_count", -1)), 0, "empty forest tree_count 0")
+	t.check(int(empty_info.get("triangles", 0)) > 0, "empty forest builds real terrain")
 
 	var f3: Dictionary = _make_forest(4242, 3)
 	var info3: Dictionary = view.sync_from_state(f3, BASE_UTC + 7 * DAY)
@@ -225,7 +227,7 @@ static func run_forest_view_budgets(t) -> void:
 	t.eq(int(info1000.get("chunks_built", 0)), 400, "ring10 builds exactly 400 revealed chunks (no ring11)")
 	t.check(int(info1000.get("draw_calls_estimate", 999)) <= 70, "1000 trees draw calls <=70 (got %d)" % int(info1000.get("draw_calls_estimate", 999)))
 	t.check(int(info1000.get("triangles", 999999)) <= 180000, "1000 trees total tris <=180k (got %d)" % int(info1000.get("triangles", 999999)))
-	t.check(int(info1000.get("triangles_ground", 999999)) <= 16000, "ground tris <=16k (got %d)" % int(info1000.get("triangles_ground", 999999)))
+	t.check(int(info1000.get("triangles_ground", 999999)) <= 25000, "ground tris <=25k (got %d)" % int(info1000.get("triangles_ground", 999999)))
 	t.check(int(info1000.get("triangles_water", 999999)) <= 2000, "water tris <=2k (got %d)" % int(info1000.get("triangles_water", 999999)))
 	t.check(int(info1000.get("triangles_rocks", 999999)) <= 5000, "rocks tris <=5k (got %d)" % int(info1000.get("triangles_rocks", 999999)))
 	t.check(int(info1000.get("triangles_undergrowth", 999999)) <= 25000, "undergrowth tris <=25k (got %d)" % int(info1000.get("triangles_undergrowth", 999999)))
@@ -500,39 +502,39 @@ static func run_wildlife_visuals(t) -> void:
 
 
 static func run_diorama_integration(t) -> void:
-	t.begin("visual/Diorama showcase vs earned + wildlife API")
+	t.begin("visual/Diorama empty/earned ForestView + wildlife API")
 	var diorama = (DioramaScene as PackedScene).instantiate()
 	diorama.call("_ready")
-	t.check(diorama.is_showcase(), "diorama starts in showcase mode")
-	t.eq(diorama.get_tree_count(), 7, "showcase fixture has 7 trees")
+	t.check(not diorama.is_showcase(), "diorama never showcase (real empty forest)")
+	t.eq(diorama.get_tree_count(), 0, "empty start has 0 earned trees")
 	t.eq(diorama.get_node_or_null("DioramaRoot") != null, true, "DioramaRoot preserved")
 	t.eq(diorama.get_node_or_null("Camera") is Camera3D, true, "Diorama/Camera preserved")
 	var stats_show: Dictionary = diorama.get_render_stats()
-	t.check(int(stats_show.triangles) <= 8000 and int(stats_show.draw_calls_estimate) <= 30, "showcase budgets preserved")
-	t.check(int(stats_show.textures) == 0 and bool(stats_show.showcase), "showcase no textures/showcase flag")
-	# Заработанный лес: showcase скрыт, рендерится ForestView.
+	t.check(not bool(stats_show.showcase), "empty forest stats showcase=false")
+	t.eq(int(stats_show.textures), 0, "empty forest no textures")
+	t.check(int(stats_show.draw_calls_estimate) <= 70, "empty forest draw calls <=70")
+	t.check(int(stats_show.triangles) > 0 and int(stats_show.triangles) <= 180000, "empty forest real terrain within budget")
+	var empty_view := diorama.get_node_or_null("DioramaRoot/ForestView") as Node3D
+	t.check(empty_view != null and empty_view.visible, "ForestView visible for empty forest")
+	# Заработанный лес: тот же ForestView из реального состояния.
 	var f3: Dictionary = _make_forest(4242, 3)
 	diorama.set_forest_state(f3, BASE_UTC + 3 * DAY)
-	t.check(not diorama.is_showcase(), "earned state switches diorama off showcase")
+	t.check(not diorama.is_showcase(), "earned state uses ForestView")
 	t.eq(diorama.get_tree_count(), 3, "diorama reports earned tree count 3")
 	var stats_earned: Dictionary = diorama.get_render_stats()
 	t.check(not bool(stats_earned.showcase), "earned stats showcase=false")
-	t.check(int(stats_earned.draw_calls_estimate) <= 35, "earned forest draw calls <=35")
+	t.check(int(stats_earned.draw_calls_estimate) <= 70, "earned forest draw calls <=70")
 	t.check(int(stats_earned.triangles) <= 180000, "earned forest triangles <=180k")
 	t.eq(int(stats_earned.textures), 0, "earned no textures")
 	t.eq(int(stats_earned.built_ring), 1, "earned ring1")
 	t.eq(int(stats_earned.chunks_built), 4, "earned 4 revealed chunks")
-	var base_node := diorama.get_node_or_null("DioramaRoot/Base") as Node3D
-	var trees_node := diorama.get_node_or_null("DioramaRoot/Trees") as Node3D
-	t.check(base_node != null and not base_node.visible, "showcase Base hidden in earned mode")
-	t.check(trees_node != null and not trees_node.visible, "showcase Trees hidden in earned mode")
 	t.check(diorama.get_node_or_null("DioramaRoot/ForestView") != null, "ForestView attached under DioramaRoot")
-	# Пустой лес возвращает showcase (не смешивается с earned).
+	# Пустой лес: тот же ForestView с 0 деревьев (не showcase).
 	diorama.set_forest_state({}, BASE_UTC)
-	t.check(diorama.is_showcase(), "empty forest returns to showcase")
-	t.eq(diorama.get_tree_count(), 7, "showcase trees restored")
-	base_node = diorama.get_node_or_null("DioramaRoot/Base") as Node3D
-	t.check(base_node != null and base_node.visible, "showcase Base visible again")
+	t.check(not diorama.is_showcase(), "empty forest stays out of showcase")
+	t.eq(diorama.get_tree_count(), 0, "empty forest 0 earned trees")
+	var empty_view2 := diorama.get_node_or_null("DioramaRoot/ForestView") as Node3D
+	t.check(empty_view2 != null and empty_view2.visible, "ForestView visible again for empty forest")
 	# Снова earned + wildlife snapshot API.
 	diorama.set_forest_state(f3, BASE_UTC + 3 * DAY)
 	var agents: Array = []

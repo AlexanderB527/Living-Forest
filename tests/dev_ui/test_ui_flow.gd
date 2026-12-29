@@ -39,6 +39,13 @@ func _dir_for(tag: String) -> String:
 	return "user://ui_test_%s_%d" % [tag, Time.get_ticks_usec()]
 
 
+func _all_label_texts(node: Node) -> String:
+	var out := ""
+	for child in node.find_children("*", "Label", true, false):
+		out += (child as Label).text + "\n"
+	return out
+
+
 func _cleanup_dir(dir: String) -> void:
 	var absolute := ProjectSettings.globalize_path(dir)
 	if not DirAccess.dir_exists_absolute(absolute):
@@ -74,6 +81,7 @@ func _run() -> void:
 	await _test_android_clock()
 	await _test_format_mmss()
 	await _test_one_minute_chip_and_all_species()
+	await _test_all_species_ui_sync()
 	if _failures.is_empty():
 		print("UI TEST PASS: %d checks passed." % _checks)
 		quit(0)
@@ -106,6 +114,13 @@ func _test_home_focus_complete_rest() -> void:
 	var title := main.get_node_or_null("UI/Screen/Title") as Label
 	_expect(title != null and title.text == "Living Forest", "title label must be 'Living Forest'")
 	_expect(home.visible and not focus.visible and not complete.visible, "home must be the initial screen")
+	var diorama := main.get_node_or_null("Diorama")
+	var badge := home.find_child("ForestBadge", true, false) as Label
+	_expect(diorama != null and diorama.get_tree_count() == 0, "empty start must show 0 trees in the real diorama")
+	_expect(badge != null and badge.text == "Ваш лес · 0", "empty start badge must be 'Ваш лес · 0', got %s" % (badge.text if badge else "<null>"))
+	var forest_view := diorama.get_node_or_null("DioramaRoot/ForestView") if diorama != null else null
+	_expect(forest_view != null and forest_view.visible, "empty start must show the real ForestView decor")
+	_expect(not _all_label_texts(home).contains("Демо-участок"), "home must not show 'Демо-участок'")
 
 	var start_button := home.find_child("StartButton", true, false) as Button
 	_expect(start_button != null and start_button.text.contains("Начать фокус"), "start focus button missing")
@@ -168,7 +183,10 @@ func _test_home_focus_complete_rest() -> void:
 	var reward_label := complete.find_child("RewardSummary", true, false) as Label
 	_expect(reward_label != null and reward_label.text.contains("2 растения"), "reward summary must show 2 plants, got %s" % (reward_label.text if reward_label else "<null>"))
 	_expect(_trees(ui) == 2, "R01: 50 min must add 2 trees")
+	_expect(diorama.get_tree_count() == 2, "diorama must already contain the 2 earned trees on the completion screen")
+	_expect(badge.text == "Ваш лес · 2", "badge must show 'Ваш лес · 2' after completion, got %s" % badge.text)
 	_expect(not rest.visible, "rest must not start automatically after completion")
+	var forest_view_id := forest_view.get_instance_id()
 
 	# Manual rest start.
 	_press(complete.find_child("StartRestButton", true, false))
@@ -197,6 +215,19 @@ func _test_home_focus_complete_rest() -> void:
 	await process_frame
 	_expect(_state(ui) == "focusing", "start from idle must work")
 
+	# Home -> "Мой лес" keeps the same ForestView node and tree count; badge matches.
+	_press(home.find_child("NavForest", true, false))
+	await process_frame
+	await process_frame
+	var stub := main.get_node("UI/StubScreen")
+	_expect((forest_view as Node).get_instance_id() == forest_view_id, "'Мой лес' must reuse the same ForestView")
+	_expect(diorama.get_tree_count() == 2, "'Мой лес' shows the same 2 trees")
+	_expect((stub.find_child("ForestBadge", true, false) as Label).text == "Ваш лес · 2", "'Мой лес' badge must match home")
+	_press(stub.find_child("BackButton", true, false))
+	await process_frame
+	await process_frame
+	_expect(home.visible and diorama.get_tree_count() == 2, "returning from 'Мой лес' keeps the same forest")
+
 	await _free_app(main)
 	_cleanup_dir(dir)
 
@@ -212,6 +243,9 @@ func _test_cancel_and_keep_focus() -> void:
 	var ui = main.get_node("UI")
 	var home: Control = main.get_node("UI/Screen")
 	var focus: Control = main.get_node("UI/FocusScreen")
+	var diorama := main.get_node("Diorama")
+	_expect((home.find_child("ForestBadge", true, false) as Label).text == "Ваш лес · 0", "empty badge before cancel")
+	_expect(diorama.get_tree_count() == 0, "empty diorama before cancel")
 
 	_press(home.find_child("Duration15", true, false))
 	_press(home.find_child("StartButton", true, false))
@@ -242,6 +276,7 @@ func _test_cancel_and_keep_focus() -> void:
 	var status := home.find_child("StatusLabel", true, false) as Label
 	_expect(status != null and status.visible and status.text.contains("Сессия отменена"), "home must show cancelled notice")
 	_expect(_trees(ui) == 0, "cancel must not add trees")
+	_expect(diorama.get_tree_count() == 0 and (home.find_child("ForestBadge", true, false) as Label).text == "Ваш лес · 0", "cancelled session must leave diorama/badge empty")
 	var sessions: Array = _history(ui)
 	_expect(sessions.size() == 1 and str(sessions[0].get("status", "")) == "cancelled", "cancel must be recorded in history")
 	_expect(int(sessions[0].get("successful_ms", -1)) == 0, "cancelled session must have 0 successful minutes")
@@ -403,9 +438,12 @@ func _test_lifecycle_resume_and_bridge_fallback() -> void:
 	_expect(_state(ui) == "completed", "resume after deadline must complete the session")
 	_expect(complete.visible, "resume completion must show the completion screen")
 	_expect(_trees(ui) == 1, "resume after deadline must grant exactly one tree")
+	_expect(main.get_node("Diorama").get_tree_count() == 1, "resume completion adds the earned tree to the diorama")
+	_expect((main.get_node("UI/Screen").find_child("ForestBadge", true, false) as Label).text == "Ваш лес · 1", "resume completion updates the forest badge")
 	ui.notification(NOTIFICATION_APPLICATION_RESUMED)
 	await process_frame
 	_expect(_trees(ui) == 1, "second resume must not duplicate the reward")
+	_expect(main.get_node("Diorama").get_tree_count() == 1, "second resume does not duplicate the diorama tree")
 	await _free_app(main)
 	_cleanup_dir(dir)
 
@@ -442,6 +480,7 @@ func _test_one_minute_chip_and_all_species() -> void:
 	var focus: Control = main.get_node("UI/FocusScreen")
 	var complete: Control = main.get_node("UI/CompleteScreen")
 	var settings: Control = main.get_node("UI/SettingsScreen")
+	var diorama := main.get_node("Diorama")
 	var canonical := ["pine", "spruce", "oak", "birch", "maple", "willow", "larch", "rowan", "cherry"]
 	var labels := {"pine": "Сосна", "spruce": "Ель", "oak": "Дуб", "birch": "Берёза", "maple": "Клён", "willow": "Ива", "larch": "Лиственница", "rowan": "Рябина", "cherry": "Вишня"}
 	var species_list: Array = ui.controller.get_snapshot().get("species_list", [])
@@ -515,11 +554,18 @@ func _test_one_minute_chip_and_all_species() -> void:
 	var grown := complete.find_child("GrownSapling", true, false)
 	_expect(grown != null and str(grown.get("species_id")) == "willow" and absf(float(grown.get("growth")) - 1.0) < 0.001, "completion preview must show fully grown willow")
 	_expect((complete.find_child("SpeciesName", true, false) as Label).text == "Ива", "completion must show willow label")
+	_expect((complete.find_child("RewardSummary", true, false) as Label).text.contains("1 дерево"), "test completion must show +1 tree")
+	_expect((complete.find_child("TestModeNote", true, false) as Label).visible, "test mode note must be visible")
 	var after: Dictionary = ui.controller.get_snapshot()
-	_expect(int(after.get("reward_remainder_ms", 0)) == MIN, "R01: 1 min adds 60000 ms remainder")
-	_expect(_trees(ui) == 0, "R01: 1 min yields 0 trees")
+	_expect(int(after.get("reward_remainder_ms", 0)) == 0, "test 1-min does not touch R01 remainder")
+	_expect(_trees(ui) == 1, "test 1-min yields exactly 1 tree")
+	var tree0: Dictionary = after.get("forest", {}).get("trees", [])[0]
+	_expect(str(tree0.get("species", "")) == "willow" and int(tree0.get("growth_floor", 0)) == ForestGrowth.FULL_AGE_MS, "test tree is adult willow with FULL_AGE_MS floor")
+	_expect(diorama.get_tree_count() == 1, "test tree appears in the diorama immediately on completion")
+	var badge := home.find_child("ForestBadge", true, false) as Label
+	_expect(badge.text == "Ваш лес · 1", "badge must update to 'Ваш лес · 1' after test session, got %s" % badge.text)
 	var history := _history(ui)
-	_expect(history.size() == 1 and int(history[0].get("successful_ms", 0)) == MIN, "1-min completed session counts 1 successful minute")
+	_expect(history.size() == 1 and int(history[0].get("successful_ms", 0)) == MIN and bool(history[0].get("is_test", false)), "1-min completed test session counts 1 successful minute and is marked is_test")
 	var cfg_after: Dictionary = ui.controller.get_settings()
 	_expect(int(cfg_after.get("focus_duration_ms", 0)) == 25 * MIN and int(cfg_after.get("rest_duration_ms", 0)) == 5 * MIN, "saved preset must stay 25/5 after test completion")
 
@@ -527,6 +573,15 @@ func _test_one_minute_chip_and_all_species() -> void:
 	_press(complete.find_child("CompleteHomeButton", true, false))
 	await process_frame
 	_expect(home.selected_minutes == 25 and home.selected_species == "willow", "returning home after 1-min test must restore saved 25-min preset, got %d min" % home.selected_minutes)
+	_expect(diorama.get_tree_count() == 1 and badge.text == "Ваш лес · 1", "returning home keeps the adult willow in the forest")
+	_press(home.find_child("NavForest", true, false))
+	await process_frame
+	await process_frame
+	var stub := main.get_node("UI/StubScreen")
+	_expect(diorama.get_tree_count() == 1 and (stub.find_child("ForestBadge", true, false) as Label).text == "Ваш лес · 1", "'Мой лес' shows the same 1 test tree")
+	_press(stub.find_child("BackButton", true, false))
+	await process_frame
+	await process_frame
 	_press(home.find_child("NavSettings", true, false))
 	await process_frame
 	await process_frame
@@ -546,6 +601,67 @@ func _test_one_minute_chip_and_all_species() -> void:
 	await process_frame
 	_expect(_state(ui) == "focusing" and int(ui.controller.get_snapshot().get("planned_ms", 0)) == MIN, "settings test button must start 60000 ms session")
 	_expect(focus.visible and str(focus.find_child("Sapling", true, false).get("species_id")) == "cherry", "settings test focus must show selected cherry species")
+	clock.advance(MIN)
+	ui._process(0.3)
+	await process_frame
+	await process_frame
+	_expect(_state(ui) == "completed" and _trees(ui) == 2, "settings test focus completes and adds a second tree")
+	_expect(diorama.get_tree_count() == 2, "second adult tree appears in the diorama")
+	_expect(badge.text == "Ваш лес · 2", "badge shows 'Ваш лес · 2' after second test tree, got %s" % badge.text)
+	var t1: Dictionary = ui.controller.get_snapshot().get("forest", {}).get("trees", [])[1]
+	_expect(str(t1.get("species", "")) == "cherry" and int(t1.get("growth_floor", 0)) == ForestGrowth.FULL_AGE_MS, "second test tree is adult cherry")
+	await _free_app(main)
+	_cleanup_dir(dir)
+
+
+func _test_all_species_ui_sync() -> void:
+	var canonical := ["pine", "spruce", "oak", "birch", "maple", "willow", "larch", "rowan", "cherry"]
+	var labels := {"pine": "Сосна", "spruce": "Ель", "oak": "Дуб", "birch": "Берёза", "maple": "Клён", "willow": "Ива", "larch": "Лиственница", "rowan": "Рябина", "cherry": "Вишня"}
+	var clock := TestClock.new()
+	clock.utc_value = 1_800_000_000_000
+	var dir := _dir_for("all9")
+	var main := _make_app(clock, dir)
+	await process_frame
+	await process_frame
+	var ui = main.get_node("UI")
+	var home: Control = main.get_node("UI/Screen")
+	var complete: Control = main.get_node("UI/CompleteScreen")
+	var stub: Control = main.get_node("UI/StubScreen")
+	var diorama := main.get_node("Diorama")
+	var badge := home.find_child("ForestBadge", true, false) as Label
+	for i in range(canonical.size()):
+		var sp: String = canonical[i]
+		_press(home.find_child("Species_%s" % sp, true, false))
+		await process_frame
+		_press(home.find_child("Duration1Test", true, false))
+		await process_frame
+		_press(home.find_child("StartButton", true, false))
+		await process_frame
+		clock.advance(MIN)
+		ui._process(0.3)
+		await process_frame
+		await process_frame
+		_expect(_state(ui) == "completed", "1-min test completes for %s" % sp)
+		_expect(diorama.get_tree_count() == i + 1, "diorama shows %d tree(s) after %s test" % [i + 1, sp])
+		_expect(badge.text == "Ваш лес · %d" % (i + 1), "home badge after %s test is 'Ваш лес · %d'" % [sp, i + 1])
+		_expect((complete.find_child("SpeciesName", true, false) as Label).text == str(labels[sp]), "complete screen shows %s" % sp)
+		_expect((complete.find_child("RewardSummary", true, false) as Label).text.contains("1 дерево"), "complete screen shows +1 tree for %s" % sp)
+		_press(complete.find_child("CompleteHomeButton", true, false))
+		await process_frame
+		await process_frame
+		_press(home.find_child("NavForest", true, false))
+		await process_frame
+		await process_frame
+		_expect(diorama.get_tree_count() == i + 1, "'Мой лес' shows %d tree(s) after %s test" % [i + 1, sp])
+		_expect((stub.find_child("ForestBadge", true, false) as Label).text == "Ваш лес · %d" % (i + 1), "'Мой лес' badge after %s test" % sp)
+		_press(stub.find_child("BackButton", true, false))
+		await process_frame
+		await process_frame
+	var counts: Dictionary = diorama.get_render_stats().get("species_counts", {})
+	for sp in canonical:
+		_expect(int(counts.get(sp, 0)) == 1, "final forest has adult %s" % sp)
+	_expect(int(diorama.get_render_stats().get("tree_count", 0)) == 9, "final forest has 9 adult test trees")
+	_expect(bool(diorama.get_render_stats().get("within_budget", false)), "9 adult test trees within budget")
 	await _free_app(main)
 	_cleanup_dir(dir)
 

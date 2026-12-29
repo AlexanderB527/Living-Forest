@@ -71,6 +71,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\test-acceptance.ps1
 4. Проверить `GET /repos/AlexanderB527/Living-Forest/releases/tags/vX.Y.Z` и `GET .../releases/{id}/assets`: тег, имя ассета, размер и SHA-256 совпадают.
 5. Внести фактические URL релиза/ассета в `CHANGELOG.md`/`docs/RELEASES.md` (или в отчёт релиза).
 
+## Релиз v0.4.0 (2026-12-29) — ForestSync: единый реальный лес и тестовое взрослое дерево
+
+- Тег: `v0.4.0`, ветка `main`, репозиторий public.
+- Release: `https://github.com/AlexanderB527/Living-Forest/releases/tag/v0.4.0` (имя: `Living Forest v0.4.0 — ForestSync`).
+- Ассет: `living-forest-debug-0.4.0.apk`.
+- Размер: **181 914 025 байт**.
+- SHA-256: `786D88A6FF170DBCA98702C77556D135D9177CAEC5CE3A186AB25CB63595C86B`.
+- Package: `com.livingforest.app`, `versionName=0.4.0`, `versionCode=7`, `minSdk=24`, `targetSdk=34`, `arm64-v8a` + `x86_64`; debug-подпись v2 (тот же сертификат `7ec1c73f…`), `mobile`/Vulkan; разрешения без изменений: `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `INTERNET` (только проверка/загрузка обновлений с GitHub), `REQUEST_INSTALL_PACKAGES`; без storage/`ACCESS_NETWORK_STATE`.
+- Содержимое: единый реальный лес из `ForestState` на главной и в «Мой лес» (showcase/«Демо-участок» удалены; бейдж «Ваш лес · N» по фактическому `tree_count`; пустой старт — природный участок с плитой ring1 200 tris, землёй LOD0 16×16=512 tris/чанк, детерминированным прудом ring1 3 водные клетки, камнями и подлеском, ≈2856 tris / 10 draw calls); тестовая 1-мин сессия (`is_test=true`) высаживает 1 дерево выбранного вида (все 9) сразу взрослым (`growth_floor=FULL_AGE_MS`, remainder R01 не меняется), обычные сессии R01/R02 без изменений (25 мин → саженец, `SPROUT_BASE_SCALE=0.50`); синхронизация после завершения/отмены/импорта/restart, рост по времени и `touch_growth`, auto-fit; 1000 смешанных 9 видов — 50 батчей, 61–63 draw calls, 100386–108840 tris (деревья 70487–70961), `within_budget`.
+- Проверки: unit 166221 PASS (exit 0), smoke PASS, `test_diorama` 629, `test_ui_flow` 288, `test_stats_settings` 182, `test_update_layout` 46, acceptance 72 PASS / 0 FAIL / 3 BLOCKED (`F07-android`, `F10-android`, `D01-device`); `build-android.ps1 -CheckOnly` OK. Реальное Android-устройство/эмулятор не проверялись (`adb devices` пусто, только локальные Vulkan-скриншоты 720×1280 в `build/screens_stage009/`); Android-зависимые тесты BLOCKED.
+- Совместимость: `generator_version=2`, старые координаты сохранённых деревьев не пересчитываются (старое дерево в углу пруда может оказаться у воды); `is_test` — необязательное поле, старые сохранения/бэкапы без него валидны; новый бэкап с `is_test` не читается APK v0.3.0 — откат версии не поддерживается. Автообновление v0.3.0 обнаружит `v0.4.0` (`versionCode 7 > 6`) через `/releases/latest`.
+
 ## Релиз v0.3.0 (2026-12-29) — тестовая 1 мин на главной и все 9 пород деревьев
 
 - Тег: `v0.3.0`, ветка `main`, репозиторий public.

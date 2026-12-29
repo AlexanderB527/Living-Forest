@@ -24,7 +24,7 @@ const SystemClockScript = preload("res://src/core/system_clock.gd")
 const SaveStoreScript = preload("res://src/data/save_store.gd")
 const ForestRepositoryScript = preload("res://src/data/forest_repository.gd")
 
-const APP_VERSION := "0.3.0"
+const APP_VERSION := "0.4.0"
 const DEFAULT_STORE_DIR := "user://living_forest"
 const DURATION_PRESETS := [
 	{"focus_minutes": 15, "rest_minutes": 5},
@@ -74,6 +74,8 @@ var _focus_species := ""
 var _last_cancel_reason := "user"
 var _framing_serial := 0
 var _last_wildlife_profile := ""
+var _growth_refresh_accum := 0.0
+var _touch_growth_accum := 0.0
 
 
 func _ready() -> void:
@@ -311,13 +313,10 @@ func _refresh_diorama() -> void:
 	if _clock != null and _clock.has_method("wall_utc_ms"):
 		now_ms = int(_clock.wall_utc_ms())
 	_diorama.set_forest_state(forest if typeof(forest) == TYPE_DICTIONARY else {}, now_ms)
-	var showcase := true
-	if _diorama.has_method("is_showcase"):
-		showcase = bool(_diorama.is_showcase())
 	var count := int(snapshot.get("tree_count", 0))
-	_home.set_forest_badge(showcase, count)
+	_home.set_forest_badge(count)
 	if _screen == "stub" and _stub.current_section() == "forest":
-		_stub.show_section("forest", showcase, count)
+		_stub.show_section("forest", count)
 	_sync_diorama_wildlife()
 	_update_diorama_framing.call_deferred()
 
@@ -343,9 +342,21 @@ func _update_diorama_framing() -> void:
 		_diorama.set_frame_rect(rect)
 
 
+func _touch_growth() -> void:
+	if controller != null and controller.has_method("touch_growth"):
+		controller.touch_growth()
+
+
 func _show_home() -> void:
+	_touch_growth_if_leaving_forest()
 	_sync_home_selection_from_settings()
 	_show_screen("home")
+	_refresh_diorama()
+
+
+func _touch_growth_if_leaving_forest() -> void:
+	if _screen == "stub" and _stub.current_section() == "forest":
+		_touch_growth()
 
 
 func _show_complete() -> void:
@@ -395,6 +406,7 @@ func _result_from_history(snapshot: Dictionary) -> Dictionary:
 				"species_id": str(session.get("species", "pine")),
 				"trees_gained": int(session.get("reward_count", 0)),
 				"remainder_ms": int(snapshot.get("reward_remainder_ms", 0)),
+				"is_test": bool(session.get("is_test", false)),
 			}
 	return {"minutes": 0, "species_id": "pine", "trees_gained": 0, "remainder_ms": int(snapshot.get("reward_remainder_ms", 0))}
 
@@ -423,6 +435,7 @@ func _on_state_changed(snapshot: Dictionary) -> void:
 				_settings.refresh()
 			else:
 				_show_home()
+	_refresh_diorama()
 
 
 func _on_session_started(session: Dictionary) -> void:
@@ -434,6 +447,7 @@ func _on_session_started(session: Dictionary) -> void:
 	_focus_species = ""
 	if _screen == "focus":
 		_focus.set_species(_current_species)
+	_refresh_diorama()
 
 
 func _on_session_completed(result: Dictionary) -> void:
@@ -450,6 +464,7 @@ func _on_session_completed(result: Dictionary) -> void:
 func _on_session_cancelled(result: Dictionary) -> void:
 	_last_cancel_reason = str(result.get("cancel_reason", "user"))
 	_last_result = {}
+	_refresh_diorama()
 
 
 func _on_rest_changed(_rest: Variant) -> void:
@@ -457,6 +472,7 @@ func _on_rest_changed(_rest: Variant) -> void:
 		return
 	if _screen == "rest" and controller.get_snapshot().get("state", "") == "resting":
 		_refresh_rest_view(controller.get_snapshot())
+	_refresh_diorama()
 
 
 func _on_notification_warning(code: String) -> void:
@@ -564,6 +580,7 @@ func _normalize_completion(result: Dictionary) -> Dictionary:
 		"species_id": species,
 		"trees_gained": trees,
 		"remainder_ms": remainder,
+		"is_test": bool(session_dict.get("is_test", false)),
 	}
 
 
@@ -697,6 +714,7 @@ func _on_home_requested() -> void:
 	if state in ["completed", "cancelled", "rest_finished"]:
 		controller.dismiss()
 	_show_home()
+	_refresh_diorama()
 
 
 func _on_finish_rest_requested() -> void:
@@ -714,6 +732,8 @@ func _on_rest_close_requested() -> void:
 
 
 func _on_navigate_requested(section: String) -> void:
+	if section != "forest" and _screen == "stub" and _stub.current_section() == "forest":
+		_touch_growth()
 	match section:
 		"statistics":
 			_statistics.set_time_offset(_stats_offset_minutes())
@@ -725,11 +745,9 @@ func _on_navigate_requested(section: String) -> void:
 			_show_screen("settings")
 		"forest":
 			var snapshot: Dictionary = controller.get_snapshot()
-			var showcase := true
-			if _diorama != null and _diorama.has_method("is_showcase"):
-				showcase = bool(_diorama.is_showcase())
-			_stub.show_section("forest", showcase, int(snapshot.get("tree_count", 0)))
+			_stub.show_section("forest", int(snapshot.get("tree_count", 0)))
 			_show_screen("stub")
+			_refresh_diorama()
 		_:
 			_on_home_requested()
 
@@ -741,6 +759,7 @@ func _on_settings_changed() -> void:
 		_last_wildlife_profile = profile
 		if _wildlife_controller != null:
 			_wildlife_controller.reconcile()
+	_refresh_diorama()
 
 
 func _sync_home_selection_from_settings() -> void:
@@ -763,6 +782,7 @@ func _on_import_completed(_summary: Dictionary) -> void:
 	_connect_wildlife()
 	_last_wildlife_profile = str(controller.get_settings().get("performance_profile", "balanced"))
 	_wildlife_controller.reconcile()
+	_touch_growth()
 	_sync_home_selection_from_settings()
 	_refresh_diorama()
 	if _statistics != null:
@@ -802,6 +822,16 @@ func _process(delta: float) -> void:
 		return
 	if _wildlife_controller != null and (_screen == "home" or _screen == "stub"):
 		_wildlife_controller.advance(int(delta * 1000.0))
+	# Рост леса по календарному времени: не чаще раза в 60 с и только вне экрана фокуса.
+	if _screen == "home" or (_screen == "stub" and _stub.current_section() == "forest"):
+		_growth_refresh_accum += delta
+		if _growth_refresh_accum >= 60.0:
+			_growth_refresh_accum = 0.0
+			_refresh_diorama()
+		_touch_growth_accum += delta
+		if _touch_growth_accum >= 3600.0:
+			_touch_growth_accum = 0.0
+			_touch_growth()
 	_poll_accum += delta
 	if _poll_accum < POLL_INTERVAL:
 		return
@@ -828,6 +858,7 @@ func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_APPLICATION_PAUSED:
 			controller.reconcile()
+			_touch_growth()
 			if _wildlife_controller != null:
 				_wildlife_controller.save_if_due()
 		NOTIFICATION_APPLICATION_RESUMED:

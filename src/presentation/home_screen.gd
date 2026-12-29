@@ -63,7 +63,7 @@ func _build() -> void:
 	_subtitle.add_theme_constant_override("outline_size", 6)
 	add_child(_subtitle)
 
-	_forest_badge = UiStyle.make_label("Демо-участок", 24, UiStyle.TEXT_MUTED, "ForestBadge")
+	_forest_badge = UiStyle.make_label("Ваш лес · 0", 24, UiStyle.ACCENT, "ForestBadge")
 	_forest_badge.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_forest_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_forest_badge.add_theme_color_override("font_outline_color", Color(0.03, 0.07, 0.05, 0.8))
@@ -398,12 +398,8 @@ func set_update_available(version: String) -> void:
 	_apply_safe_area()
 
 
-func set_forest_badge(showcase: bool, tree_count: int) -> void:
+func set_forest_badge(tree_count: int) -> void:
 	if not _built:
 		return
-	if showcase:
-		_forest_badge.text = "Демо-участок"
-		_forest_badge.add_theme_color_override("font_color", UiStyle.TEXT_MUTED)
-	else:
-		_forest_badge.text = "Ваш лес · %d" % tree_count
-		_forest_badge.add_theme_color_override("font_color", UiStyle.ACCENT)
+	_forest_badge.text = "Ваш лес · %d" % maxi(0, tree_count)
+	_forest_badge.add_theme_color_override("font_color", UiStyle.ACCENT)

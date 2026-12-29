@@ -25,7 +25,7 @@ const PAYLOAD_KEYS := ["schema_version", "state"]
 const STATE_KEYS := ["forest", "sessions", "categories", "settings", "active_session", "active_rest", "reward_policy_version", "wildlife"]
 const FOREST_KEYS := ["seed", "generator_version", "bounds", "reward_remainder_ms", "trees"]
 const TREE_KEYS := ["id", "reward_session_id", "ordinal", "species", "x", "z", "variation_seed", "planted_utc_ms", "growth_floor"]
-const SESSION_KEYS := ["id", "planned_ms", "start_utc_ms", "deadline_utc_ms", "end_utc_ms", "zone_id", "species", "category_id", "status", "reward_ids", "reward_count", "reward_policy_version", "monotonic_anchor_ms", "boot_id", "cancel_reason", "successful_ms"]
+const SESSION_KEYS := ["id", "planned_ms", "start_utc_ms", "deadline_utc_ms", "end_utc_ms", "zone_id", "species", "category_id", "status", "reward_ids", "reward_count", "reward_policy_version", "monotonic_anchor_ms", "boot_id", "cancel_reason", "successful_ms", "is_test"]
 const SESSION_REQUIRED := ["id", "planned_ms", "start_utc_ms", "deadline_utc_ms", "end_utc_ms", "species", "category_id", "status", "reward_ids", "reward_count", "reward_policy_version", "cancel_reason"]
 const CATEGORY_KEYS := ["id", "name", "color", "archived"]
 const SETTINGS_KEYS := ["focus_duration_ms", "rest_duration_ms", "selected_species", "selected_category_id", "notifications_enabled", "daily_goal_minutes", "performance_profile", "last_preset_id"]
@@ -524,6 +524,8 @@ static func validate_payload_state(state: Dictionary, now_utc_ms: int = 0, limit
 		if status != FocusSession.STATUS_COMPLETED and status != FocusSession.STATUS_CANCELLED:
 			return fail.call("invalid_session")
 		if not LFValidation.validate_species(s.get("species", "")).ok:
+			return fail.call("invalid_session")
+		if s.has("is_test") and typeof(s.is_test) != TYPE_BOOL:
 			return fail.call("invalid_session")
 		if typeof(s.get("category_id")) != TYPE_STRING or typeof(s.get("reward_ids")) != TYPE_ARRAY:
 			return fail.call("invalid_session")

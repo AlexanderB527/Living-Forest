@@ -343,6 +343,7 @@ func start_focus(species = "", duration_ms = 0, category_id = "") -> Dictionary:
 	sess.monotonic_anchor_ms = int(clock.mono_ms())
 	sess.boot_id = boot
 	sess.reward_policy_version = RewardPolicy.VERSION
+	sess.is_test = planned == TEST_DURATION_MS
 
 	# Тестовая 1-минутная сессия не должна подменять сохранённый пресет длительности.
 	var settings_patch := {

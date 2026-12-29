@@ -49,9 +49,13 @@ static func apply(root: Node3D, tree_dicts: Array, forest: Dictionary, now_utc_m
 				"mesh": TreeMeshLibraryScript.get_tree_mesh(species, variant, lod, stage),
 				"transforms": [],
 			}
+		# R02-масштаб × вариация 0.94–1.06 по variation_seed (STAGE_004 §5); stage 0 не ниже 0.5×base.
 		var scale_v: float = ForestGrowth.visual_scale(age, species) if planted > 0 else 1.0
-		var variation_scale: float = 0.94 + float(abs(ForestHash.hash_ints([variation_seed, 17])) % 13) / 100.0
-		scale_v *= variation_scale
+		if planted > 0:
+			var variation_scale: float = 0.94 + float(abs(ForestHash.hash_ints([variation_seed, 17])) % 13) / 100.0
+			scale_v *= variation_scale
+			if stage == 0:
+				scale_v = maxf(scale_v, float(ForestGrowth.BASE_SCALES.get(species, 1.0)) * 0.5)
 		var yaw: float = float(abs(variation_seed) % 360) * PI / 180.0
 		var y: float = ForestField.height_at(x, z, seed_value, version) - 0.015 * scale_v
 		var basis := Basis(Vector3.UP, yaw).scaled(Vector3(scale_v, scale_v, scale_v))

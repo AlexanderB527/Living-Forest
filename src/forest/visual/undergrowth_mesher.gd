@@ -8,6 +8,13 @@ const LFPaletteScript = preload("res://src/forest/visual/lf_palette.gd")
 const KINDS := ["grass", "flower", "fern", "bush", "mushroom", "reed", "pebble"]
 const OUTER_RING_LIMIT := 3
 const MAX_TRIS_PER_KIND := 12
+const LUSH_MAX_RING := 2
+const LUSH_COUNT := 14
+const DISPLAY_SCALE := {
+	"grass": 1.35, "flower": 1.3, "fern": 1.4, "bush": 1.3,
+	"mushroom": 1.2, "reed": 1.2, "pebble": 1.0,
+}
+const LUSH_CAPS := {"grass": 6, "flower": 4, "fern": 3, "bush": 3, "mushroom": 2, "reed": 2, "pebble": 3}
 
 static var _mesh_cache: Dictionary = {}
 
@@ -101,6 +108,51 @@ static func build_mesh(kind: String) -> ArrayMesh:
 	return builder.commit()
 
 
+## Доп. декор ближних колец (вид «лесной поляны»): те же поля ForestField, не сохраняется.
+static func _lush_items(forest_seed: int, version: int, chunk: Vector2i) -> Array:
+	var rng: RandomNumberGenerator = ForestHash.rng_for([forest_seed, version, chunk.x, chunk.y, 977])
+	var base_x: float = float(chunk.x) * ForestConfig.CHUNK_SIZE_M
+	var base_z: float = float(chunk.y) * ForestConfig.CHUNK_SIZE_M
+	var items: Array = []
+	var counts := {}
+	var attempts := 0
+	while items.size() < LUSH_COUNT and attempts < 48:
+		attempts += 1
+		var x: float = snappedf(rng.randf_range(base_x + 0.18, base_x + ForestConfig.CHUNK_SIZE_M - 0.18), 0.001)
+		var z: float = snappedf(rng.randf_range(base_z + 0.18, base_z + ForestConfig.CHUNK_SIZE_M - 0.18), 0.001)
+		var surface: Dictionary = ForestField.nature_at(x, z, forest_seed, version)
+		var kind: String = str(surface.get("kind", ""))
+		if kind == "water" or kind == "rock":
+			continue
+		var allowed: Array
+		if kind == "shore":
+			allowed = ["reed", "grass", "pebble"]
+		else:
+			match str(surface.get("biome", "forest")):
+				"meadow":
+					allowed = ["grass", "flower", "bush", "pebble"]
+				"forest":
+					allowed = ["grass", "fern", "bush", "mushroom"]
+				_:
+					allowed = ["grass", "bush", "pebble", "fern"]
+		var chosen := ""
+		var start: int = rng.randi_range(0, allowed.size() - 1)
+		for offset in range(allowed.size()):
+			var candidate: String = str(allowed[(start + offset) % allowed.size()])
+			if int(counts.get(candidate, 0)) < int(LUSH_CAPS.get(candidate, 2)):
+				chosen = candidate
+				break
+		if chosen == "":
+			continue
+		counts[chosen] = int(counts.get(chosen, 0)) + 1
+		items.append({
+			"kind": chosen, "x": x, "z": z,
+			"rotation": snappedf(rng.randf_range(0.0, TAU), 0.0001),
+			"scale": snappedf(rng.randf_range(0.85, 1.15), 0.001),
+		})
+	return items
+
+
 ## Возвращает {kind: Array[Transform3D]} для раскрытых чанков; внешние кольца разрежены.
 static func batch_transforms(forest_seed: int, version: int, chunks: Array) -> Dictionary:
 	var by_kind := {}
@@ -111,6 +163,8 @@ static func batch_transforms(forest_seed: int, version: int, chunks: Array) -> D
 			continue
 		var ring: int = ForestConfig.ring_of_chunk(chunk.x, chunk.y)
 		var items: Array = Undergrowth.items_for_chunk(forest_seed, version, chunk.x, chunk.y)
+		if ring <= LUSH_MAX_RING:
+			items.append_array(_lush_items(forest_seed, version, chunk))
 		var use_count: int = items.size()
 		var scale_mul := 1.0
 		if ring > 4:
@@ -127,7 +181,7 @@ static func batch_transforms(forest_seed: int, version: int, chunks: Array) -> D
 			if str(kind) == "reed":
 				y = maxf(y, ForestField.WATER_LEVEL)
 			var yaw: float = float(item.get("rotation", 0.0))
-			var scale_v: float = float(item.get("scale", 1.0)) * scale_mul
+			var scale_v: float = float(item.get("scale", 1.0)) * scale_mul * float(DISPLAY_SCALE.get(kind, 1.0))
 			var basis := Basis(Vector3.UP, yaw).scaled(Vector3(scale_v, scale_v, scale_v))
 			by_kind[kind].append(Transform3D(basis, Vector3(x, y, z)))
 	return by_kind

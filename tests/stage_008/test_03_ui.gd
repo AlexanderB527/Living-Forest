@@ -115,7 +115,7 @@ func _check_home_layout(t, home: Control, label: String) -> void:
 
 
 func _home_test_chip(t) -> void:
-	t.begin("T02-ui-chip", "Главная: чип Duration1Test «1 мин · тест», 5 кнопок без переполнения, запуск 60с, рост 0/50/100%, R01 remainder 60000, длительности не перезаписаны")
+	t.begin("T02-ui-chip", "Главная: чип Duration1Test «1 мин · тест», 5 кнопок без переполнения, запуск 60с, рост 0/50/100%, 1 взрослое дерево, remainder не перезаписан, длительности не перезаписаны")
 	var ctx = _make_app(t, "T02_home_chip")
 	var app: CanvasLayer = ctx.app
 	var clock = ctx.clock
@@ -174,8 +174,12 @@ func _home_test_chip(t) -> void:
 	t.eq(app.controller.get_state_name(), "completed", "1-minute session completes")
 	t.ok(complete.visible, "CompleteScreen visible after 1-minute session")
 	var snap_done: Dictionary = app.controller.get_snapshot()
-	t.eq(int(snap_done.get("tree_count", -1)), 0, "0 trees after 1-minute session")
-	t.eq(int(snap_done.get("reward_remainder_ms", -1)), MIN, "remainder 60000 after 1-minute session")
+	t.eq(int(snap_done.get("tree_count", -1)), 1, "1 fully grown tree after 1-minute test session")
+	t.eq(int(snap_done.get("reward_remainder_ms", -1)), 0, "test session does not change remainder (0)")
+	var test_trees: Array = snap_done.get("forest", {}).get("trees", [])
+	var test_tree: Dictionary = test_trees[0] if test_trees.size() > 0 else {}
+	t.eq(str(test_tree.get("species", "")), "pine", "test tree species pine")
+	t.eq(int(test_tree.get("growth_floor", -1)), ForestGrowth.FULL_AGE_MS, "test tree fully grown")
 	var complete_species := complete.find_child("SpeciesName", true, false) as Label
 	t.ok(complete_species != null and complete_species.text == LABELS.pine, "CompleteScreen species label pine", complete_species.text if complete_species != null else "")
 	var settings_after: Dictionary = app.controller.get_settings()
@@ -194,7 +198,7 @@ func _home_test_chip(t) -> void:
 
 
 func _settings_test_button(t) -> void:
-	t.begin("T02-ui-settings-test", "Настройки: StartTestFocusButton 1 мин с выбранным видом (willow), рост 50%/100%, 0 растений, remainder 60000")
+	t.begin("T02-ui-settings-test", "Настройки: StartTestFocusButton 1 мин с выбранным видом (willow), рост 50%/100%, 1 взрослое дерево willow, remainder не изменён")
 	var ctx = _make_app(t, "T02_settings_test")
 	var app: CanvasLayer = ctx.app
 	var clock = ctx.clock
@@ -246,8 +250,12 @@ func _settings_test_button(t) -> void:
 	t.eq(app.controller.get_state_name(), "completed", "settings test completes in 60s")
 	t.ok(complete.visible, "CompleteScreen visible after settings test")
 	var done_snap: Dictionary = app.controller.get_snapshot()
-	t.eq(int(done_snap.get("tree_count", -1)), 0, "0 trees after settings test")
-	t.eq(int(done_snap.get("reward_remainder_ms", -1)), MIN, "remainder 60000 after settings test")
+	t.eq(int(done_snap.get("tree_count", -1)), 1, "1 fully grown tree after settings test")
+	t.eq(int(done_snap.get("reward_remainder_ms", -1)), 0, "remainder unchanged (0) after settings test")
+	var willow_trees: Array = done_snap.get("forest", {}).get("trees", [])
+	var willow_tree: Dictionary = willow_trees[0] if willow_trees.size() > 0 else {}
+	t.eq(str(willow_tree.get("species", "")), "willow", "settings test tree species willow")
+	t.eq(int(willow_tree.get("growth_floor", -1)), ForestGrowth.FULL_AGE_MS, "settings test tree fully grown")
 	var complete_species := complete.find_child("SpeciesName", true, false) as Label
 	t.ok(complete_species != null and complete_species.text == LABELS.willow, "CompleteScreen shows Ива", complete_species.text if complete_species != null else "")
 	var grown := complete.find_child("GrownSapling", true, false)
@@ -350,7 +358,12 @@ func _species_ui(t) -> void:
 		t.ok(complete_species != null and complete_species.text == LABELS.cherry, "CompleteScreen shows cherry label", complete_species.text if complete_species != null else "")
 		var grown := complete.find_child("GrownSapling", true, false)
 		t.ok(grown != null and str(grown.get("species_id")) == "cherry", "CompleteScreen grown sapling species cherry")
-		t.eq(int(app.controller.get_snapshot().get("reward_remainder_ms", -1)), MIN, "cherry 1-min remainder 60000")
+		t.eq(int(app.controller.get_snapshot().get("reward_remainder_ms", -1)), 0, "cherry 1-min test keeps remainder 0")
+		t.eq(int(app.controller.get_snapshot().get("tree_count", -1)), 1, "cherry 1-min test plants 1 tree")
+		var cherry_trees: Array = app.controller.get_snapshot().get("forest", {}).get("trees", [])
+		var cherry_tree: Dictionary = cherry_trees[0] if cherry_trees.size() > 0 else {}
+		t.eq(str(cherry_tree.get("species", "")), "cherry", "cherry test tree species cherry")
+		t.eq(int(cherry_tree.get("growth_floor", -1)), ForestGrowth.FULL_AGE_MS, "cherry test tree fully grown")
 		var home_btn := _find_button(complete, "CompleteHomeButton")
 		if home_btn != null:
 			_press(home_btn)

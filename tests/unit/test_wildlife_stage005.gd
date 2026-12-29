@@ -144,8 +144,8 @@ static func run_config_and_habitat(t) -> void:
 	t.eq(m, WildlifeHabitat.metrics(forest_w), "metrics deterministic/cached")
 	var forest_dry: Dictionary = _forest(6, 50)
 	var m_dry: Dictionary = WildlifeHabitat.metrics(forest_dry)
-	t.eq(int(m_dry.water_cells), 0, "seed 6 has no water cells in ring3")
-	t.eq(int(m_dry.shore_cells), 0, "seed 6 has no shore cells in ring3")
+	t.eq(int(m_dry.water_cells), 3, "seed 6 has start-pond 3 water cells in ring3 (<4 duck threshold)")
+	t.check(int(m_dry.shore_cells) >= 2, "seed 6 has start-pond shore cells in ring3")
 	t.eq(WildlifeHabitat.metrics(_forest(0, 0)).trees_total, 0, "zero trees metric")
 
 

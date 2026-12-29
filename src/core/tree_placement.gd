@@ -8,17 +8,17 @@ const ATTEMPTS_PER_RING := 400
 const MAX_RING_EXPANSIONS := 2
 
 
-static func place_rewards(forest: Dictionary, session_id: String, species: String, count: int, planted_utc_ms: int) -> Array:
+static func place_rewards(forest: Dictionary, session_id: String, species: String, count: int, planted_utc_ms: int, growth_floor_ms: int = 0) -> Array:
 	if typeof(forest) != TYPE_DICTIONARY:
 		return []
-	if not FocusSession.SPECIES.has(species) or count < 0 or planted_utc_ms < 0:
+	if not FocusSession.SPECIES.has(species) or count < 0 or planted_utc_ms < 0 or growth_floor_ms < 0:
 		return []
 	if count == 0:
 		return []
 	if not _valid_session_id(session_id):
 		return []
 	var working: Dictionary = forest.duplicate(true)
-	var added = _place_into(working, count, species, planted_utc_ms, session_id, false, "")
+	var added = _place_into(working, count, species, planted_utc_ms, session_id, false, "", growth_floor_ms)
 	if added == null:
 		return []
 	forest["bounds"] = working["bounds"]
@@ -75,7 +75,7 @@ static func _valid_session_id(session_id: String) -> bool:
 	return typeof(session_id) == TYPE_STRING and session_id != ""
 
 
-static func _place_into(working: Dictionary, count: int, species: String, planted_utc_ms: int, session_id: String, is_bulk: bool, id_prefix: String):
+static func _place_into(working: Dictionary, count: int, species: String, planted_utc_ms: int, session_id: String, is_bulk: bool, id_prefix: String, growth_floor_ms: int = 0):
 	if typeof(working.get("seed")) != TYPE_INT and typeof(working.get("seed")) != TYPE_FLOAT:
 		working["seed"] = 0
 	var seed_value: int = int(working.get("seed", 0))
@@ -157,7 +157,7 @@ static func _place_into(working: Dictionary, count: int, species: String, plante
 		tree.z = placed_z
 		tree.variation_seed = variation_seed
 		tree.planted_utc_ms = planted_utc_ms
-		tree.growth_floor = 0
+		tree.growth_floor = growth_floor_ms
 		var tree_dict := tree.to_dict()
 		trees.append(tree_dict)
 		_grid_add(grid, placed_x, placed_z)

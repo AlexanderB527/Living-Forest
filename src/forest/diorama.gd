@@ -1,10 +1,11 @@
 class_name Diorama
 extends Node3D
-## Stage 003 visual baseline: procedural low-poly 8x8 slab, showcase fixture or saved trees,
-## fixed orthographic isometric camera with auto-fit, constant warm lighting.
-## Keeps smoke nodes: Diorama/Camera, Diorama/DioramaRoot.
+## Единая диорама леса: всегда строится ForestView из реального ForestState
+## (0 деревьев — природный участок-декор: земля/вода/подлесок/скалы; N деревьев — реальный лес).
+## Фиксированная ортографическая изо-камера с auto-fit при расширении территории.
+## Сохраняет smoke-узлы: Diorama/Camera, Diorama/DioramaRoot.
 
-signal visual_updated(showcase: bool, tree_count: int)
+signal visual_updated(tree_count: int)
 
 const DioramaBuilderScript = preload("res://src/forest/visual/diorama_builder.gd")
 const DioramaCameraScript = preload("res://src/forest/visual/diorama_camera.gd")
@@ -12,14 +13,14 @@ const ForestViewScript = preload("res://src/forest/forest_view.gd")
 const WildlifeViewScript = preload("res://src/forest/wildlife/wildlife_view.gd")
 
 const CAMERA_MARGIN := 1.08
-
-@export var showcase_seed := 20261228
+## Рост перестраивается не чаще раза в час (R02: взросление за 7 дней; контракт STAGE_009 §2.2).
+const GROWTH_BUCKET_MS := 3_600_000
 
 var _root: Node3D
 var _camera: Camera3D
 var _material: StandardMaterial3D
 var _info: Dictionary = {}
-var _aabb := AABB(Vector3(-4.5, -1.4, -4.5), Vector3(9.0, 5.2, 9.0))
+var _aabb := AABB(Vector3(-4.0, -1.2, -4.0), Vector3(8.0, 4.0, 8.0))
 var _frame_rect := Rect2()
 var _has_frame_rect := false
 var _view_mode := "home"
@@ -30,6 +31,7 @@ var _tree_triangles := 0
 var _forest_view: Node3D = null
 var _wildlife_view: Node3D = null
 var _last_forest: Dictionary = {}
+var _last_now_ms: int = -1
 var _wildlife_stats: Dictionary = {}
 
 
@@ -57,7 +59,6 @@ func _ensure_views() -> void:
 	if _forest_view == null:
 		_forest_view = ForestViewScript.new()
 		_root.add_child(_forest_view)
-		_forest_view.visible = false
 	if _wildlife_view == null:
 		_wildlife_view = WildlifeViewScript.new()
 		_root.add_child(_wildlife_view)
@@ -81,84 +82,59 @@ func _configure_lights() -> void:
 		fill.shadow_enabled = false
 
 
-## Deterministic showcase fixture (explicitly not an earned forest).
+## Стартовый участок: реальный пустой ForestState (seed/поле/террейн), без чужих деревьев.
 func refresh_preview() -> void:
 	_ensure_views()
-	_state_signature = "showcase"
-	_apply_showcase()
-	visual_updated.emit(is_showcase(), get_tree_count())
-
-
-func _apply_showcase() -> void:
-	_last_forest = {}
-	if _forest_view != null:
-		_forest_view.visible = false
-		_forest_view.call("clear_forest")
-	if _wildlife_view != null:
-		_wildlife_view.call("clear_wildlife")
-		_wildlife_stats = _wildlife_view.call("get_render_stats")
-	var info := DioramaBuilderScript.sync_from_state(_root, {}, _material, -1, showcase_seed)
-	_set_showcase_nodes_visible(true)
-	_apply_info(info)
-	_refit_camera()
-
-
-func _set_showcase_nodes_visible(show_nodes: bool) -> void:
-	if _root == null:
-		return
-	var base_node := _root.get_node_or_null("Base") as Node3D
-	if base_node != null:
-		base_node.visible = show_nodes
-	var trees_node := _root.get_node_or_null("Trees") as Node3D
-	if trees_node != null:
-		trees_node.visible = show_nodes
+	_state_signature = ""
+	set_forest_state(ForestState.defaults(), -1)
 
 
 func set_forest_state(forest: Dictionary, now_utc_ms: int = -1) -> void:
 	_ensure_views()
-	var now_ms := now_utc_ms if now_utc_ms > 0 else int(Time.get_unix_time_from_system() * 1000.0)
-	var signature := _make_signature(forest, now_ms)
+	if _forest_view == null:
+		return
+	var state: Dictionary = forest if typeof(forest) == TYPE_DICTIONARY else {}
+	var now_ms: int = now_utc_ms if now_utc_ms > 0 else int(Time.get_unix_time_from_system() * 1000.0)
+	var signature := _make_signature(state, now_ms)
 	if signature == _state_signature:
 		return
 	_state_signature = signature
-	if signature == "showcase":
-		_apply_showcase()
-		visual_updated.emit(is_showcase(), get_tree_count())
-		return
-	# Заработанный лес: реальные чанки/кольца, MultiMesh-батчи; showcase-узлы скрыты.
-	_last_forest = forest.duplicate(true)
-	_set_showcase_nodes_visible(false)
-	var info: Dictionary = _forest_view.call("sync_from_state", forest, now_ms)
+	_last_forest = state.duplicate(true)
+	_last_now_ms = now_ms
+	var info: Dictionary = _forest_view.call("sync_from_state", state, now_ms)
 	_apply_info(info)
 	_refit_camera()
-	visual_updated.emit(is_showcase(), get_tree_count())
+	visual_updated.emit(get_tree_count())
+
+
+## Периодическое обновление роста по календарному времени (LFApp вызывает по таймеру).
+func refresh_growth(now_utc_ms: int = -1) -> void:
+	if _last_forest.is_empty():
+		return
+	set_forest_state(_last_forest, now_utc_ms)
 
 
 func _make_signature(forest: Dictionary, now_ms: int) -> String:
-	if typeof(forest) != TYPE_DICTIONARY:
-		return "showcase"
-	var trees = forest.get("trees", [])
-	if typeof(trees) != TYPE_ARRAY or (trees as Array).is_empty():
-		return "showcase"
 	var parts := PackedStringArray()
-	# Growth changes slowly; rebuild at most once per hour when the state is refreshed.
-	parts.append("t:%d" % int(maxi(now_ms, 0) / 3600000))
+	parts.append("g:%d" % int(maxi(now_ms, 0) / GROWTH_BUCKET_MS))
 	parts.append("forest:%s:%s" % [str(forest.get("seed", 0)), str(forest.get("generator_version", 0))])
 	var bounds = forest.get("bounds", {})
 	if typeof(bounds) == TYPE_DICTIONARY:
 		parts.append("b:%s,%s,%s,%s" % [str(bounds.get("min_x", 0)), str(bounds.get("max_x", 0)), str(bounds.get("min_z", 0)), str(bounds.get("max_z", 0))])
-	for raw in trees:
-		if typeof(raw) == TYPE_DICTIONARY:
-			var tree: Dictionary = raw
-			parts.append("%s|%s|%.2f|%.2f|%s|%s|%s" % [
-				str(tree.get("id", "")),
-				str(tree.get("species", "")),
-				float(tree.get("x", 0.0)),
-				float(tree.get("z", 0.0)),
-				str(tree.get("variation_seed", 0)),
-				str(tree.get("planted_utc_ms", 0)),
-				str(tree.get("growth_floor", 0)),
-			])
+	var trees = forest.get("trees", [])
+	if typeof(trees) == TYPE_ARRAY:
+		for raw in trees:
+			if typeof(raw) == TYPE_DICTIONARY:
+				var tree: Dictionary = raw
+				parts.append("%s|%s|%.2f|%.2f|%s|%s|%s" % [
+					str(tree.get("id", "")),
+					str(tree.get("species", "")),
+					float(tree.get("x", 0.0)),
+					float(tree.get("z", 0.0)),
+					str(tree.get("variation_seed", 0)),
+					str(tree.get("planted_utc_ms", 0)),
+					str(tree.get("growth_floor", 0)),
+				])
 	return ";".join(parts)
 
 
@@ -232,8 +208,9 @@ func _on_viewport_resized() -> void:
 	_refit_camera()
 
 
+## Совместимость: отдельной showcase-фикстуры больше нет, всегда реальный ForestState.
 func is_showcase() -> bool:
-	return bool(_info.get("showcase", true))
+	return false
 
 
 func get_tree_count() -> int:
@@ -245,33 +222,33 @@ func get_aabb() -> AABB:
 
 
 func get_render_stats() -> Dictionary:
-	var showcase := is_showcase()
 	var wildlife_draw: int = int(_wildlife_stats.get("draw_calls_estimate", 0))
 	var wildlife_tris: int = int(_wildlife_stats.get("triangles", 0))
+	var forest_draw: int = int(_info.get("draw_calls_estimate", 0))
 	var stats := {
 		"triangles": _triangles,
 		"base_triangles": _base_triangles,
 		"tree_triangles": _tree_triangles,
-		"draw_calls_estimate": 4 if showcase else int(_info.get("draw_calls_estimate", 0)) + wildlife_draw,
-		"mesh_instances": 2 if showcase else int(_info.get("mesh_instances", 0)) + int(_wildlife_stats.get("mesh_instances", 0)),
+		"draw_calls_estimate": forest_draw + wildlife_draw,
+		"mesh_instances": int(_info.get("mesh_instances", 0)) + int(_wildlife_stats.get("mesh_instances", 0)),
 		"materials": 1,
 		"textures": 0,
-		"showcase": showcase,
+		"showcase": false,
+		"empty": get_tree_count() == 0,
 		"tree_count": get_tree_count(),
 		"species_counts": _info.get("species_counts", {}),
 		"half_size": float(_info.get("half_size", 4.0)),
 		"aabb": _aabb,
-		"draw_calls_forest": 4 if showcase else int(_info.get("draw_calls_estimate", 0)),
+		"draw_calls_forest": forest_draw,
 		"draw_calls_wildlife": wildlife_draw,
 		"triangles_forest": _triangles,
 		"triangles_wildlife": wildlife_tris,
 		"triangles_total": _triangles + wildlife_tris,
 		"wildlife": _wildlife_stats.duplicate(true),
 	}
-	if not showcase:
-		for key in ["triangles_ground", "triangles_water", "triangles_rocks", "triangles_undergrowth", "built_ring", "chunks_built", "tree_batches", "undergrowth_batches", "rocks_instances", "within_budget"]:
-			if _info.has(key):
-				stats[key] = _info[key]
+	for key in ["triangles_ground", "triangles_plinth", "triangles_water", "triangles_rocks", "triangles_undergrowth", "built_ring", "chunks_built", "tree_batches", "undergrowth_batches", "rocks_instances", "within_budget"]:
+		if _info.has(key):
+			stats[key] = _info[key]
 	return stats
 
 
@@ -280,8 +257,7 @@ func set_wildlife_snapshot(snapshot: Dictionary, alpha: float = 1.0, dt: float =
 	_ensure_views()
 	if _wildlife_view == null:
 		return
-	var forest: Dictionary = _last_forest if not _last_forest.is_empty() else {}
-	_wildlife_view.call("sync_from_snapshot", snapshot, forest, alpha, dt)
+	_wildlife_view.call("sync_from_snapshot", snapshot, _last_forest, alpha, dt)
 	_wildlife_stats = _wildlife_view.call("get_render_stats")
 
 
