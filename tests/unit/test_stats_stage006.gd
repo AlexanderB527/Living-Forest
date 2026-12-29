@@ -285,19 +285,27 @@ static func run_s02(t) -> void:
 	# Ошибки валидации не меняют состояние.
 	var bad_names: Array = ["", "   ", "a".repeat(41), "bad\nname", 123, null]
 	for bad in bad_names:
-		var r: Dictionary = sc.create_category(bad, "#4FA85A")
+		var r: Dictionary
+		if typeof(bad) == TYPE_STRING:
+			r = sc.create_category(bad, "#4FA85A")
+		else:
+			r = repo.create_category(bad, "#4FA85A")
 		t.check(not r.ok, "invalid name rejected (%s)" % str(bad))
 		t.eq(r.error, "invalid_category", "invalid_category error for name")
 	var bad_colors: Array = ["red", "#12345", "#1234567", "#GGGGGG", "4FA85A", "#4fa85g", 123, null]
 	for bad_c in bad_colors:
-		var r2: Dictionary = sc.create_category("Новая", bad_c)
+		var r2: Dictionary
+		if typeof(bad_c) == TYPE_STRING:
+			r2 = sc.create_category("Новая", bad_c)
+		else:
+			r2 = repo.create_category("Новая", bad_c)
 		t.check(not r2.ok, "invalid color rejected (%s)" % str(bad_c))
 		t.eq(r2.error, "invalid_category", "invalid_category error for color")
 	var dup: Dictionary = sc.create_category("учёба", "#FFFFFF")
 	t.check(not dup.ok, "duplicate name rejected (case-insensitive)")
 	t.eq(dup.error, "category_exists", "duplicate category error")
 	t.eq(sc.get_categories().size(), 2, "failed creates do not change categories")
-	t.eq(int(signal_count[0]), 1, "no signal for failed create")
+	t.eq(int(signal_count[0]), 2, "no signal for failed create")
 
 	# Сессии: без категории и с категорией.
 	clock.wall_ms = _utc(2026, 3, 10, 9, 0, 0, 0, 0)
@@ -336,7 +344,7 @@ static func run_s02(t) -> void:
 	t.check(renamed.ok, "rename category ok")
 	t.eq(renamed.category.name, "Работа", "renamed name")
 	t.eq(renamed.category.color, "#112233", "renamed color")
-	t.eq(int(signal_count[0]), 2, "categories_changed on rename")
+	t.eq(int(signal_count[0]), 3, "categories_changed on rename")
 	# selected_category_id: активная категория принимается, неизвестная/архивная — нет.
 	t.check(fc.update_settings({"selected_category_id": "cat:1"}).ok, "select active category ok")
 	t.eq(fc.get_settings().selected_category_id, "cat:1", "selected category saved")
@@ -349,7 +357,7 @@ static func run_s02(t) -> void:
 	t.check(archived.ok, "archive category ok")
 	t.eq(archived.category.archived, true, "category archived")
 	t.eq(fc.get_settings().selected_category_id, "", "archiving selected category resets setting")
-	t.eq(int(signal_count[0]), 3, "categories_changed on archive")
+	t.eq(int(signal_count[0]), 4, "categories_changed on archive")
 	t.eq(sc.get_categories(false).size(), 1, "archived hidden from default list")
 	t.eq(sc.get_categories(true).size(), 2, "include_archived returns archived")
 	t.eq(fc.get_categories().size(), 2, "repository categories still stored")

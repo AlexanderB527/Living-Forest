@@ -167,7 +167,12 @@ func begin_session(session: Dictionary, settings_patch: Dictionary = {}) -> Dict
 	var working := state.duplicate(true)
 	var settings = working.get("settings", AppSettings.defaults()).duplicate(true)
 	if typeof(settings_patch) == TYPE_DICTIONARY and not settings_patch.is_empty():
-		var patched := AppSettings.apply_patch(settings, settings_patch)
+		var effective_patch: Dictionary = settings_patch.duplicate()
+		if sess.planned_ms == 60_000:
+			# 60s test session never overwrites saved duration presets.
+			effective_patch.erase("focus_duration_ms")
+			effective_patch.erase("rest_duration_ms")
+		var patched := AppSettings.apply_patch(settings, effective_patch)
 		if not patched.ok:
 			return {"ok": false, "error": patched.error}
 		settings = patched.settings

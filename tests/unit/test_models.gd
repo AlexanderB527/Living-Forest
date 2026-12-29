@@ -38,10 +38,16 @@ static func run(t) -> void:
 	d.reward_count = 1
 	var completed := FocusSession.from_dict(d)
 	t.eq(completed.successful_ms(), 300_000, "completed successful_ms = planned")
-	t.eq(FocusSession.SPECIES, ["pine", "oak", "birch"], "species list")
+	t.eq(FocusSession.SPECIES, ["pine", "spruce", "oak", "birch", "maple", "willow", "larch", "rowan", "cherry"], "species list")
 	t.eq(FocusSession.SPECIES_LABELS.pine, "Сосна", "pine label")
+	t.eq(FocusSession.SPECIES_LABELS.spruce, "Ель", "spruce label")
 	t.eq(FocusSession.SPECIES_LABELS.oak, "Дуб", "oak label")
 	t.eq(FocusSession.SPECIES_LABELS.birch, "Берёза", "birch label")
+	t.eq(FocusSession.SPECIES_LABELS.maple, "Клён", "maple label")
+	t.eq(FocusSession.SPECIES_LABELS.willow, "Ива", "willow label")
+	t.eq(FocusSession.SPECIES_LABELS.larch, "Лиственница", "larch label")
+	t.eq(FocusSession.SPECIES_LABELS.rowan, "Рябина", "rowan label")
+	t.eq(FocusSession.SPECIES_LABELS.cherry, "Вишня", "cherry label")
 
 	t.begin("models/tree")
 	var tree := ForestTree.new()

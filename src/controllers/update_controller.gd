@@ -171,10 +171,10 @@ static func parse_latest_release(body: String, current_ver: String) -> Dictionar
 		"progress": 0.0,
 		"apk_path": "",
 	}
-	var parsed = JSON.parse_string(body)
-	if typeof(parsed) != TYPE_DICTIONARY:
+	var parser := JSON.new()
+	if parser.parse(body) != OK or typeof(parser.data) != TYPE_DICTIONARY:
 		return base
-	var data: Dictionary = parsed
+	var data: Dictionary = parser.data
 	var tag := str(data.get("tag_name", "")).strip_edges()
 	var latest := tag.trim_prefix("v").trim_prefix("V")
 	if latest == "":

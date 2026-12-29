@@ -26,7 +26,7 @@ const CATEGORY_COLORS := [
 ]
 
 var offset_minutes := 0
-var app_version := "0.2.3"
+var app_version := "0.3.0"
 
 var _stats = null
 var _backup = null
@@ -99,7 +99,7 @@ func _ready() -> void:
 	_apply_safe_area()
 
 
-func configure(statistics_controller, backup_controller, focus_controller, bridge, version: String = "0.2.3", update_controller = null) -> void:
+func configure(statistics_controller, backup_controller, focus_controller, bridge, version: String = "0.3.0", update_controller = null) -> void:
 	_stats = statistics_controller
 	_backup = backup_controller
 	_focus = focus_controller
@@ -223,15 +223,17 @@ func _build_intervals_section() -> void:
 		_preset_buttons[id] = btn
 
 	box.add_child(_label("Растение по умолчанию", 24, UiStyle.TEXT_MUTED))
-	var species_row := HBoxContainer.new()
-	species_row.name = "SpeciesRow"
-	species_row.add_theme_constant_override("separation", 8)
-	box.add_child(species_row)
-	for species_id in ["pine", "oak", "birch"]:
-		var btn := _secondary_button(UIFmtScript.species_name(species_id), "SpeciesOption_%s" % species_id, 26)
+	var species_grid := GridContainer.new()
+	species_grid.name = "SpeciesGrid"
+	species_grid.columns = 3
+	species_grid.add_theme_constant_override("h_separation", 8)
+	species_grid.add_theme_constant_override("v_separation", 8)
+	box.add_child(species_grid)
+	for species_id in FocusSession.SPECIES:
+		var btn := _secondary_button(UIFmtScript.species_name(species_id), "SpeciesOption_%s" % species_id, 24)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.pressed.connect(_on_species_pressed.bind(species_id))
-		species_row.add_child(btn)
+		species_grid.add_child(btn)
 		_species_buttons[species_id] = btn
 
 	box.add_child(_label("Категория по умолчанию", 24, UiStyle.TEXT_MUTED))

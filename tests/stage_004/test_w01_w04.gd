@@ -262,9 +262,9 @@ func _w01_repo(t) -> void:
 
 
 func _w02(t) -> void:
-	t.begin("W02", "Все 3 вида доступны сразу, выбор сохраняется, вид/вариация/координаты стабильны")
-	t.eq(FocusSession.SPECIES, ["pine", "oak", "birch"], "species list available from start")
-	var species_list := ["pine", "oak", "birch"]
+	t.begin("W02", "Все 9 видов доступны сразу, выбор сохраняется, вид/вариация/координаты стабильны")
+	var species_list := ["pine", "spruce", "oak", "birch", "maple", "willow", "larch", "rowan", "cherry"]
+	t.eq(FocusSession.SPECIES, species_list, "species list available from start")
 	for sp in species_list:
 		var path: String = _path(t, "W02_" + sp)
 		var clock = TestClock.new()
@@ -311,7 +311,7 @@ func _w02(t) -> void:
 	t.eq(bad_sp.get("ok", true), false, "W02 invalid species rejected in settings")
 	t.eq(str(csel.get_settings().selected_species), "oak", "W02 settings unchanged after invalid species")
 	csel.free()
-	t.note("Визуальная различимость 3 силуэтов (V01/W02) — зона визуальных скриншотов, в headless не проверяется")
+	t.note("Визуальная различимость 9 силуэтов (V01/W02) — зона визуальных скриншотов, в headless не проверяется")
 	t.end()
 
 

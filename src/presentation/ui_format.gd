@@ -2,11 +2,15 @@ class_name UIFmt
 extends RefCounted
 ## Shared UI formatting and human-readable error messages (Stage 006–007).
 
-const SPECIES_LABELS := {"pine": "Сосна", "oak": "Дуб", "birch": "Берёза"}
+const SPECIES_IDS := ["pine", "spruce", "oak", "birch", "maple", "willow", "larch", "rowan", "cherry"]
+const SPECIES_LABELS := {
+	"pine": "Сосна", "spruce": "Ель", "oak": "Дуб", "birch": "Берёза", "maple": "Клён",
+	"willow": "Ива", "larch": "Лиственница", "rowan": "Рябина", "cherry": "Вишня",
+}
 
 
 static func species_name(species: String) -> String:
-	return str(SPECIES_LABELS.get(species, species))
+	return str(FocusSession.SPECIES_LABELS.get(species, SPECIES_LABELS.get(species, species)))
 
 
 ## "X ч Y мин" / "Y мин" from milliseconds (rounded to nearest minute, at least 0).

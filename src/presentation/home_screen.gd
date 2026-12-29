@@ -126,7 +126,7 @@ func _build() -> void:
 	_species_name = null
 	_species_scroll = ScrollContainer.new()
 	_species_scroll.name = "SpeciesScroll"
-	_species_scroll.custom_minimum_size = Vector2(0, 96)
+	_species_scroll.custom_minimum_size = Vector2(0, 116)
 	_species_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_species_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_species_scroll.follow_focus = true
@@ -166,17 +166,18 @@ func _build_duration_buttons() -> void:
 	_duration_buttons.clear()
 	for entry in durations:
 		var minutes: int = int(entry.get("focus_minutes", entry.get("minutes", 25)))
+		var is_test: bool = bool(entry.get("test", false))
 		var button := Button.new()
-		button.name = "Duration%d" % minutes
-		button.text = "%d мин" % minutes
+		button.name = "Duration1Test" if is_test else "Duration%d" % minutes
+		button.text = "1 мин · тест" if is_test else "%d мин" % minutes
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UiStyle.style_button(button, "secondary", UiStyle.TOUCH_MIN)
-		button.add_theme_font_size_override("font_size", 26)
+		button.add_theme_font_size_override("font_size", _duration_font_size(is_test))
 		for state in ["normal", "hover", "pressed", "focus", "disabled"]:
 			var style := button.get_theme_stylebox(state).duplicate() as StyleBoxFlat
 			if style != null:
-				style.content_margin_left = 8
-				style.content_margin_right = 8
+				style.content_margin_left = 4 if is_test else 8
+				style.content_margin_right = 4 if is_test else 8
 				button.add_theme_stylebox_override(state, style)
 		button.pressed.connect(_on_duration_pressed.bind(minutes))
 		_duration_row.add_child(button)
@@ -210,7 +211,7 @@ func _build_species_cards() -> void:
 		preview.set("growth", 1.0)
 		preview.set("tree_scale", 1.0)
 
-		var label := UiStyle.make_label(_species_name_for(id), 24, UiStyle.TEXT, "Name")
+		var label := UiStyle.make_label(_species_name_for(id), 22, UiStyle.TEXT, "Name")
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -262,14 +263,15 @@ func _refresh_selection() -> void:
 		return
 	for minutes in _duration_buttons.keys():
 		var button: Button = _duration_buttons[minutes]
+		var is_test: bool = _is_test_duration(minutes)
 		var is_selected: bool = minutes == selected_minutes
 		UiStyle.style_button(button, "primary" if is_selected else "secondary", UiStyle.TOUCH_MIN)
-		button.add_theme_font_size_override("font_size", 26)
+		button.add_theme_font_size_override("font_size", _duration_font_size(is_test))
 		for state in ["normal", "hover", "pressed", "focus", "disabled"]:
 			var style := button.get_theme_stylebox(state).duplicate() as StyleBoxFlat
 			if style != null:
-				style.content_margin_left = 8
-				style.content_margin_right = 8
+				style.content_margin_left = 4 if is_test else 8
+				style.content_margin_right = 4 if is_test else 8
 				button.add_theme_stylebox_override(state, style)
 		if is_selected:
 			for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
@@ -289,6 +291,26 @@ func _refresh_selection() -> void:
 		_species_name.text = _species_name_for(selected_species)
 	if _status_label.visible and _status_label.text.begins_with("Не удалось"):
 		show_status("")
+	call_deferred("_ensure_selected_visible")
+
+
+func _ensure_selected_visible() -> void:
+	if _species_scroll == null or not is_instance_valid(_species_scroll):
+		return
+	var card: Control = _species_cards.get(selected_species)
+	if card != null and is_instance_valid(card):
+		_species_scroll.ensure_control_visible(card)
+
+
+func _is_test_duration(minutes: int) -> bool:
+	for entry in durations:
+		if int(entry.get("focus_minutes", entry.get("minutes", 0))) == minutes:
+			return bool(entry.get("test", false))
+	return false
+
+
+static func _duration_font_size(is_test: bool) -> int:
+	return 20 if is_test else 26
 
 
 func _rest_minutes_for(minutes: int) -> int:
@@ -299,7 +321,7 @@ func _rest_minutes_for(minutes: int) -> int:
 
 
 func _species_name_for(id: String) -> String:
-	return str(FocusSession.SPECIES_LABELS.get(id, id))
+	return str(FocusSession.SPECIES_LABELS.get(id, UIFmt.species_name(id)))
 
 
 func _on_duration_pressed(minutes: int) -> void:

@@ -7,6 +7,10 @@ const DioramaCameraScript = preload("res://src/forest/visual/diorama_camera.gd")
 const SpeciesShapesScript = preload("res://src/forest/visual/species_shapes.gd")
 const LFLowPolyScript = preload("res://src/forest/visual/low_poly_builder.gd")
 const LFPaletteScript = preload("res://src/forest/visual/lf_palette.gd")
+const TreeMeshLibraryScript = preload("res://src/forest/visual/tree_mesh_library.gd")
+const ForestBatchesScript = preload("res://src/forest/visual/forest_batches.gd")
+const ForestViewScript = preload("res://src/forest/forest_view.gd")
+const SPECIES_9 := ["pine", "spruce", "oak", "birch", "maple", "willow", "larch", "rowan", "cherry"]
 
 var _failures: Array[String] = []
 var _checks := 0
@@ -26,6 +30,8 @@ func _expect(condition: bool, message: String) -> void:
 func _run() -> void:
 	_test_geometry_budgets()
 	_test_determinism()
+	_test_forest_batches_all_species()
+	_test_forest_view_mixed_budget()
 	_test_scene_budget_and_preview()
 	_test_earned_forest_scene()
 	await _test_main_scene_camera_and_materials()
@@ -55,10 +61,30 @@ func _test_geometry_budgets() -> void:
 	_expect(absf(slab_aabb.size.x - 8.0) < 0.01 and absf(slab_aabb.size.z - 8.0) < 0.01, "slab must be 8x8, got %s" % str(slab_aabb.size))
 	_expect(absf(slab_aabb.position.y - (-1.2)) < 0.01, "slab bottom must be at y=-1.2, got %s" % str(slab_aabb.position.y))
 
-	# Species budgets and heights (pine 2.4-3.4, oak 1.8-2.4, birch 2.6-3.2).
-	var bounds := {"pine": [2.2, 3.5], "oak": [1.75, 2.55], "birch": [2.5, 3.35]}
-	var widths := {"pine": [1.0, 1.65], "oak": [1.55, 2.25], "birch": [0.95, 1.5]}
-	for species in ["pine", "oak", "birch"]:
+	# Species budgets and heights/widths for all nine species.
+	# Bounds cover the spec base sizes plus 0.95-1.05 height / 0.94-1.06 width jitter for any seed.
+	var bounds := {
+		"pine": [2.3, 3.5], "spruce": [3.1, 4.2], "oak": [1.7, 2.5], "birch": [2.3, 3.25],
+		"maple": [2.1, 2.95], "willow": [1.85, 2.6], "larch": [3.0, 3.95], "rowan": [1.55, 2.25], "cherry": [1.65, 2.35],
+	}
+	var widths := {
+		"pine": [1.0, 1.6], "spruce": [1.2, 1.95], "oak": [1.35, 2.25], "birch": [0.7, 1.3],
+		"maple": [1.6, 2.5], "willow": [2.0, 3.1], "larch": [0.95, 1.6], "rowan": [0.9, 1.55], "cherry": [1.8, 2.75],
+	}
+	var expected_tris := {
+		"pine": [103, 103, 103], "spruce": [109, 109, 109], "oak": [136, 156, 156], "birch": [123, 123, 123],
+		"maple": [116, 136, 136], "willow": [153, 173, 173], "larch": [91, 91, 91], "rowan": [113, 133, 113], "cherry": [113, 133, 133],
+	}
+	_expect(SpeciesShapesScript.SPECIES_IDS == SPECIES_9, "SpeciesShapes must expose all nine species in canonical order")
+	for species in SPECIES_9:
+		for variant in 3:
+			_expect(_tri_count(SpeciesShapesScript.build_tree(species, variant)) == int(expected_tris[species][variant]), "%s v%d triangle budget per spec" % [species, variant])
+		# Size bounds must hold for every seed (3 variants x 4 different RNG draws), not only one lucky seed.
+		for seed_v in 12:
+			var probe: ArrayMesh = SpeciesShapesScript.build_tree(species, seed_v)
+			var probe_aabb := probe.get_aabb()
+			_expect(probe_aabb.size.y >= float(bounds[species][0]) and probe_aabb.size.y <= float(bounds[species][1]), "%s seed %d height out of range: %.2f" % [species, seed_v, probe_aabb.size.y])
+			_expect(probe_aabb.size.x >= float(widths[species][0]) and probe_aabb.size.x <= float(widths[species][1]), "%s seed %d width out of range: %.2f" % [species, seed_v, probe_aabb.size.x])
 		var mesh: ArrayMesh = SpeciesShapesScript.build_tree(species, 7)
 		var tris := _tri_count(mesh)
 		_expect(tris > 0 and tris <= 260, "%s must be <= 260 tris, got %d" % [species, tris])
@@ -69,9 +95,14 @@ func _test_geometry_budgets() -> void:
 		var arrays := mesh.surface_get_arrays(0)
 		_expect(arrays[Mesh.ARRAY_COLOR] != null and (arrays[Mesh.ARRAY_COLOR] as PackedColorArray).size() == (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), "%s must have per-vertex colors" % species)
 		_expect(arrays[Mesh.ARRAY_NORMAL] != null and (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array).size() == (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), "%s must have normals" % species)
+		# LOD1 for every variant stays within 60 triangles.
+		for variant in 3:
+			var lod1: ArrayMesh = TreeMeshLibraryScript.get_tree_mesh(species, variant, 1, 3)
+			var lod_tris := _tri_count(lod1)
+			_expect(lod_tris > 0 and lod_tris <= 60, "%s LOD1 variant %d must be <= 60 tris, got %d" % [species, variant, lod_tris])
 
 	# Sapling variants for the focus scene / young trees.
-	for species in ["pine", "oak", "birch"]:
+	for species in SPECIES_9:
 		var sapling: ArrayMesh = SpeciesShapesScript.build_sapling(species, 3, 0.5)
 		_expect(sapling != null and _tri_count(sapling) > 0 and _tri_count(sapling) <= 80, "%s sapling mesh invalid" % species)
 
@@ -87,7 +118,7 @@ func _test_geometry_budgets() -> void:
 
 
 func _test_determinism() -> void:
-	for species in ["pine", "oak", "birch"]:
+	for species in SPECIES_9:
 		var a: ArrayMesh = SpeciesShapesScript.build_tree(species, 12345)
 		var b: ArrayMesh = SpeciesShapesScript.build_tree(species, 12345)
 		var c: ArrayMesh = SpeciesShapesScript.build_tree(species, 54321)
@@ -95,12 +126,68 @@ func _test_determinism() -> void:
 		_expect(a.get_faces() == b.get_faces(), "%s same seed must produce identical vertices" % species)
 		_expect(not a.get_aabb().is_equal_approx(c.get_aabb()), "%s different seeds should vary" % species)
 	# Three variants per species exist through variation_seed % 3.
-	for species in ["pine", "oak", "birch"]:
+	for species in SPECIES_9:
 		var heights := {}
 		for i in 3:
 			var mesh: ArrayMesh = SpeciesShapesScript.build_tree(species, i)
 			heights[snappedf(mesh.get_aabb().size.y, 0.01)] = true
 		_expect(heights.size() == 3, "%s must have 3 height variants, got %d" % [species, heights.size()])
+
+
+func _test_forest_batches_all_species() -> void:
+	# ForestBatches must batch all 9 species x 3 variants (LOD) and keep counts for every species.
+	var now_ms := 1_800_000_000_000
+	var root3d := Node3D.new()
+	root.add_child(root3d)
+	var trees: Array = []
+	var idx := 0
+	for sp in SPECIES_9:
+		for variant in 3:
+			var x := -3.0 + float(idx % 6)
+			var z := -3.0 + float(idx / 6)
+			trees.append({"id": "b%d" % idx, "species": sp, "x": x, "z": z, "variation_seed": variant, "planted_utc_ms": now_ms - 8 * 86400000, "growth_floor": 0})
+			idx += 1
+	var forest := {"seed": 4242, "generator_version": 2, "bounds": {"min_x": -4.0, "max_x": 4.0, "min_z": -4.0, "max_z": 4.0}, "trees": trees}
+	var stats: Dictionary = ForestBatchesScript.apply(root3d, trees, forest, now_ms, DioramaBuilderScript.make_material())
+	var counts: Dictionary = stats.get("species_counts", {})
+	_expect(int(stats.get("instance_count", 0)) == 27, "ForestBatches must instance all 27 trees")
+	_expect(int(stats.get("batches", 0)) == 27, "ForestBatches must create a batch per species/variant/LOD, got %d" % int(stats.get("batches", 0)))
+	for sp in SPECIES_9:
+		_expect(int(counts.get(sp, 0)) == 3, "ForestBatches species_counts must count %s" % sp)
+	_expect(root3d.get_child_count() == 27, "ForestBatches root must hold 27 MultiMesh nodes")
+	root.remove_child(root3d)
+	root3d.free()
+
+
+func _test_forest_view_mixed_budget() -> void:
+	# Stage 008 ruling: 1000 mixed trees over 9 species -> <=54 tree batches, <=70 draw calls, <=180k tris.
+	var now_ms := 1_800_000_000_000
+	var forest: Dictionary = ForestState.defaults(54321)
+	var placed := 0
+	for i in SPECIES_9.size():
+		var want: int = 112 if i < 8 else 104
+		placed += TreePlacement.place_trees(forest, want, SPECIES_9[i], now_ms - 30 * 86400000, "mix_" + SPECIES_9[i]).size()
+	_expect(placed == 1000, "ForestView mixed budget: 1000 trees placed, got %d" % placed)
+	var view = ForestViewScript.new()
+	root.add_child(view)
+	var info: Dictionary = view.sync_from_state(forest, now_ms)
+	_expect(int(ForestViewScript.MAX_DRAW_CALLS) == 70, "ForestView.MAX_DRAW_CALLS must be 70")
+	_expect(int(ForestViewScript.MAX_TRIANGLES) == 180000, "ForestView.MAX_TRIANGLES must stay 180000")
+	_expect(int(info.get("tree_count", 0)) == 1000, "ForestView mixed budget: 1000 instances")
+	_expect(int(info.get("tree_batches", 999)) <= 54, "ForestView mixed tree batches <=54, got %d" % int(info.get("tree_batches", 999)))
+	_expect(int(info.get("draw_calls_estimate", 999)) <= 70, "ForestView mixed draw calls <=70, got %d" % int(info.get("draw_calls_estimate", 999)))
+	_expect(int(info.get("triangles", 999999)) <= 180000, "ForestView mixed total tris <=180k, got %d" % int(info.get("triangles", 999999)))
+	_expect(int(info.get("triangles_trees", 999999)) <= 120000, "ForestView mixed tree tris <=120k, got %d" % int(info.get("triangles_trees", 999999)))
+	_expect(bool(info.get("within_budget", false)), "ForestView mixed forest must be within_budget")
+	var counts: Dictionary = info.get("species_counts", {})
+	var sum := 0
+	for sp in SPECIES_9:
+		var n := int(counts.get(sp, 0))
+		_expect(n > 0, "ForestView mixed counts include %s" % sp)
+		sum += n
+	_expect(sum == 1000, "ForestView mixed species_counts sum to 1000, got %d" % sum)
+	root.remove_child(view)
+	view.free()
 
 
 func _test_scene_budget_and_preview() -> void:
@@ -146,6 +233,18 @@ func _test_earned_forest_scene() -> void:
 	var grown_scene := DioramaBuilderScript.build_scene(forest, now_ms + 7 * 86400000)
 	var grown_mesh: ArrayMesh = grown_scene["trees_mesh"]
 	_expect(grown_mesh.get_aabb().size.y > trees_mesh.get_aabb().size.y, "earned trees must grow in visual scale with calendar age")
+	# All nine species render in the earned diorama within the scene triangle budget.
+	var all_trees: Array = []
+	var idx := 0
+	for sp in SPECIES_9:
+		all_trees.append({"id": "a%d" % idx, "species": sp, "x": -3.0 + float(idx % 3) * 3.0, "z": -3.0 + float(idx / 3) * 3.0, "variation_seed": idx, "planted_utc_ms": now_ms - 8 * 86400000, "growth_floor": 0})
+		idx += 1
+	var all_scene := DioramaBuilderScript.build_scene({"seed": 99, "generator_version": 2, "bounds": {"min_x": -4.0, "max_x": 4.0, "min_z": -4.0, "max_z": 4.0}, "trees": all_trees}, now_ms)
+	var all_counts: Dictionary = all_scene["species_counts"]
+	for sp in SPECIES_9:
+		_expect(int(all_counts.get(sp, 0)) == 1, "earned all-species scene must count %s" % sp)
+	_expect(int(all_scene["triangles"]) <= DioramaBuilderScript.MAX_SCENE_TRIANGLES, "nine-species scene must fit triangle budget, got %d" % int(all_scene["triangles"]))
+	_expect(int(all_scene["tree_count"]) == 9, "nine-species scene must show 9 trees")
 
 
 func _test_main_scene_camera_and_materials() -> void:

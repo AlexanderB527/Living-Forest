@@ -24,7 +24,7 @@ const SystemClockScript = preload("res://src/core/system_clock.gd")
 const SaveStoreScript = preload("res://src/data/save_store.gd")
 const ForestRepositoryScript = preload("res://src/data/forest_repository.gd")
 
-const APP_VERSION := "0.2.3"
+const APP_VERSION := "0.3.0"
 const DEFAULT_STORE_DIR := "user://living_forest"
 const DURATION_PRESETS := [
 	{"focus_minutes": 15, "rest_minutes": 5},
@@ -235,6 +235,8 @@ func _build_duration_list(settings: Dictionary) -> Array:
 	var list: Array = []
 	for preset in DURATION_PRESETS:
 		list.append(preset.duplicate())
+	# Separate 1-minute test chip in the duration row (starts a 60000 ms session).
+	list.append({"focus_minutes": 1, "rest_minutes": 5, "test": true})
 	var focus_ms := int(settings.get("focus_duration_ms", 1500000))
 	var rest_ms := int(settings.get("rest_duration_ms", 300000))
 	if focus_ms > 0 and focus_ms % 60000 == 0:
@@ -342,6 +344,7 @@ func _update_diorama_framing() -> void:
 
 
 func _show_home() -> void:
+	_sync_home_selection_from_settings()
 	_show_screen("home")
 
 
@@ -645,6 +648,13 @@ func _on_test_focus_requested() -> void:
 
 
 func _on_selection_changed(minutes: int, species_id: String) -> void:
+	if minutes == 1:
+		# The 1-minute test chip is ephemeral: it must not overwrite the saved focus/rest preset.
+		var test_result: Dictionary = controller.update_settings({"selected_species": species_id})
+		if not bool(test_result.get("ok", false)):
+			_home.show_status(_friendly_error(str(test_result.get("error", "update_failed"))))
+			_update_diorama_framing.call_deferred()
+		return
 	var rest_minutes := _rest_minutes_for(minutes)
 	var result: Dictionary = controller.update_settings({
 		"focus_duration_ms": minutes * 60000,

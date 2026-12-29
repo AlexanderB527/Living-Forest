@@ -35,7 +35,7 @@ static func run(t) -> void:
 	t.eq(avail.asset_url, "https://example/living-forest-debug-0.2.1.apk", "asset download url")
 	t.eq(avail.asset_size, 168737591, "asset size")
 	t.eq(avail.asset_sha256, "a9d955d5b041e74abaf602aae6c1f0ab7cf8723e0e5825b26c5909438262b031", "sha256 digest normalized")
-	t.ok(avail.release_notes.contains("fix something"), "release notes included")
+	t.check(avail.release_notes.contains("fix something"), "release notes included")
 
 	var same := UpdateController.parse_latest_release(payload, "0.2.1")
 	t.eq(same.status, "up_to_date", "same version is up to date")

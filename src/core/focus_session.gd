@@ -7,8 +7,18 @@ const STATUS_COMPLETED := "completed"
 const STATUS_CANCELLED := "cancelled"
 const STATUSES := [STATUS_FOCUSING, STATUS_COMPLETED, STATUS_CANCELLED]
 const TERMINAL_STATUSES := [STATUS_COMPLETED, STATUS_CANCELLED]
-const SPECIES := ["pine", "oak", "birch"]
-const SPECIES_LABELS := {"pine": "Сосна", "oak": "Дуб", "birch": "Берёза"}
+const SPECIES := ["pine", "spruce", "oak", "birch", "maple", "willow", "larch", "rowan", "cherry"]
+const SPECIES_LABELS := {
+	"pine": "Сосна",
+	"spruce": "Ель",
+	"oak": "Дуб",
+	"birch": "Берёза",
+	"maple": "Клён",
+	"willow": "Ива",
+	"larch": "Лиственница",
+	"rowan": "Рябина",
+	"cherry": "Вишня",
+}
 const CANCEL_REASONS := ["", "user", "clock_anomaly"]
 const DEFAULT_POLICY_VERSION := "R01@1"
 

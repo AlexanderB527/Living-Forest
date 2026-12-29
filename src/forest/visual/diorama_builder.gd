@@ -262,7 +262,7 @@ static func build_scene(forest: Dictionary, now_utc_ms: int = -1, showcase_seed:
 	add_base_decor(base_builder, half_size, terrain_seed)
 
 	var trees_builder := LFLowPoly.begin()
-	var species_counts := {"pine": 0, "oak": 0, "birch": 0}
+	var species_counts := {"pine": 0, "spruce": 0, "oak": 0, "birch": 0, "maple": 0, "willow": 0, "larch": 0, "rowan": 0, "cherry": 0}
 	var tree_count := 0
 	if showcase:
 		for entry in PREVIEW_TREES:

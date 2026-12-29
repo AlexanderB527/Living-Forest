@@ -302,7 +302,7 @@ func is_confirmation_open() -> bool:
 
 
 func _species_name_for(id: String) -> String:
-	return str(FocusSession.SPECIES_LABELS.get(id, id))
+	return str(FocusSession.SPECIES_LABELS.get(id, UIFmt.species_name(id)))
 
 
 static func format_mmss(milliseconds: int) -> String:

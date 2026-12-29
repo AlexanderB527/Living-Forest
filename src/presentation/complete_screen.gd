@@ -143,7 +143,7 @@ func show_rest_error(message: String) -> void:
 
 
 func _species_name_for(id: String) -> String:
-	return str(FocusSession.SPECIES_LABELS.get(id, id))
+	return str(FocusSession.SPECIES_LABELS.get(id, UIFmt.species_name(id)))
 
 
 static func _plural_trees(count: int) -> String:

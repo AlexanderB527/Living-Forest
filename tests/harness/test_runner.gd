@@ -10,6 +10,7 @@ const SUITE_DIRS := [
 	"res://tests/stage_005",
 	"res://tests/stage_006",
 	"res://tests/stage_007",
+	"res://tests/stage_008",
 ]
 
 var _harness

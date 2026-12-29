@@ -66,6 +66,14 @@ func _run() -> void:
 	await _shot("stage003_main")
 
 	var home: Control = main.get_node("UI/Screen")
+	var species_scroll := home.find_child("SpeciesScroll", true, false) as ScrollContainer
+	if species_scroll != null:
+		species_scroll.scroll_horizontal = 100000
+		await process_frame
+		await process_frame
+		await _shot("stage008_main_species_end")
+		species_scroll.scroll_horizontal = 0
+		await process_frame
 	var focus: Control = main.get_node("UI/FocusScreen")
 	var complete: Control = main.get_node("UI/CompleteScreen")
 	var stub: Control = main.get_node("UI/StubScreen")
@@ -155,6 +163,56 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	await _shot("stage003_forest_earned")
+
+	# Stage 008: earn one tree of each of the six new species, then show the mixed 9-species forest.
+	_press(stub.find_child("BackButton", true, false))
+	await process_frame
+	await process_frame
+	for species in ["spruce", "maple", "willow", "larch", "rowan", "cherry"]:
+		_press(home.find_child("Species_%s" % species, true, false))
+		await process_frame
+		_press(home.find_child("StartButton", true, false))
+		await process_frame
+		clock.advance(25 * MIN)
+		ui._process(0.3)
+		await process_frame
+		await process_frame
+		_press(complete.find_child("CompleteHomeButton", true, false))
+		await process_frame
+	clock.advance(7 * 24 * 60 * 60 * 1000)
+	ui._refresh_diorama()
+	await process_frame
+	await process_frame
+	await _shot("stage008_main_earned_9_species")
+	_press(home.find_child("NavForest", true, false))
+	await process_frame
+	await process_frame
+	await _shot("stage008_forest_9_species")
+	_press(stub.find_child("BackButton", true, false))
+	await process_frame
+	await process_frame
+
+	# Stage 008: home test-duration chip ('1 мин · тест') and 1-minute sapling growth 0 -> 50 -> 100%.
+	_press(home.find_child("Species_cherry", true, false))
+	await process_frame
+	_press(home.find_child("Duration1Test", true, false))
+	await process_frame
+	await process_frame
+	await _shot("stage008_main_test_chip")
+	_press(home.find_child("StartButton", true, false))
+	await process_frame
+	await process_frame
+	await _shot("stage008_focus_1min_00")
+	clock.advance(30000)
+	ui._process(0.3)
+	await process_frame
+	await process_frame
+	await _shot("stage008_focus_1min_50")
+	clock.advance(30000)
+	ui._process(0.3)
+	await process_frame
+	await process_frame
+	await _shot("stage008_complete_1min")
 
 	main.queue_free()
 	await process_frame

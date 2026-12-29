@@ -3,7 +3,8 @@ extends Node3D
 ## Stage 004 visual: рендер реального заработанного леса из ForestState (ForestConfig/ForestField/
 ## Undergrowth/ForestGrowth). Чанки/кольца: скрытые чанки не строятся; земля/вода/скалы/подлесок
 ## перестраиваются только при смене кольца/seed/version; деревья — MultiMesh-батчи по species/variant/LOD.
-## Бюджеты 1000 деревьев: draw calls <= 35, tris <= 180k (лес), без внешних ассетов/текстур.
+## Бюджеты 1000 деревьев: draw calls <= 70 (9 видов x 3 варианта x 2 LOD = до 54 батчей + мир),
+## triangles <= 180k, без внешних ассетов/текстур.
 
 const ChunkMesherScript = preload("res://src/forest/visual/chunk_mesher.gd")
 const ForestBatchesScript = preload("res://src/forest/visual/forest_batches.gd")
@@ -12,7 +13,7 @@ const TreeMeshLibraryScript = preload("res://src/forest/visual/tree_mesh_library
 const DioramaCameraScript = preload("res://src/forest/visual/diorama_camera.gd")
 const LFPaletteScript = preload("res://src/forest/visual/lf_palette.gd")
 
-const MAX_DRAW_CALLS := 35
+const MAX_DRAW_CALLS := 70
 const MAX_TRIANGLES := 180000
 const GROUND_LOD0_MAX_RING := 2
 
@@ -252,7 +253,7 @@ func sync_from_state(forest_state: Dictionary, now_utc_ms: int = -1) -> Dictiona
 	_info = {
 		"showcase": false,
 		"tree_count": int(tree_stats.get("instance_count", 0)),
-		"species_counts": tree_stats.get("species_counts", {"pine": 0, "oak": 0, "birch": 0}),
+		"species_counts": tree_stats.get("species_counts", ForestBatchesScript.empty_species_counts()),
 		"triangles": total_tris,
 		"triangles_base": base_tris,
 		"triangles_trees": tree_tris,

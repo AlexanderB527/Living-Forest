@@ -140,7 +140,7 @@ static func run_forest_view_budgets(t) -> void:
 	t.eq(int(info3.get("tree_count", 0)), 3, "earned tree_count 3")
 	t.eq(int(info3.get("chunks_built", 0)), 4, "ring1 builds 4 chunks only (hidden chunks not built)")
 	t.eq(int(info3.get("built_ring", 0)), 1, "built ring 1")
-	t.check(int(info3.get("draw_calls_estimate", 999)) <= 35, "earned small draw calls <=35")
+	t.check(int(info3.get("draw_calls_estimate", 999)) <= 70, "earned small draw calls <=70")
 	t.check(int(info3.get("triangles", 999999)) <= 180000, "earned small triangles <=180k")
 	var species_counts: Dictionary = info3.get("species_counts", {})
 	t.eq(int(species_counts.get("pine", 0)), 3, "species counts pine 3")
@@ -223,7 +223,7 @@ static func run_forest_view_budgets(t) -> void:
 	t.eq(int(info1000.get("tree_count", 0)), 1000, "1000 visual trees")
 	t.eq(int(info1000.get("built_ring", 0)), 10, "ring10 built")
 	t.eq(int(info1000.get("chunks_built", 0)), 400, "ring10 builds exactly 400 revealed chunks (no ring11)")
-	t.check(int(info1000.get("draw_calls_estimate", 999)) <= 35, "1000 trees draw calls <=35 (got %d)" % int(info1000.get("draw_calls_estimate", 999)))
+	t.check(int(info1000.get("draw_calls_estimate", 999)) <= 70, "1000 trees draw calls <=70 (got %d)" % int(info1000.get("draw_calls_estimate", 999)))
 	t.check(int(info1000.get("triangles", 999999)) <= 180000, "1000 trees total tris <=180k (got %d)" % int(info1000.get("triangles", 999999)))
 	t.check(int(info1000.get("triangles_ground", 999999)) <= 16000, "ground tris <=16k (got %d)" % int(info1000.get("triangles_ground", 999999)))
 	t.check(int(info1000.get("triangles_water", 999999)) <= 2000, "water tris <=2k (got %d)" % int(info1000.get("triangles_water", 999999)))
@@ -243,6 +243,36 @@ static func run_forest_view_budgets(t) -> void:
 	t.eq(_all_tree_origins(big_view2), _all_tree_origins(big_view), "1000 tree transforms deterministic")
 	big_view.free()
 	big_view2.free()
+
+	# Stage 008: 1000 mixed trees across all 9 species — budget is <=54 tree batches and <=70 draw calls.
+	ForestField.clear_cache()
+	TreeMeshLibrary.clear_cache()
+	UndergrowthMesher.clear_cache()
+	var f_mix: Dictionary = ForestState.defaults(54321)
+	var mix_species := ["pine", "spruce", "oak", "birch", "maple", "willow", "larch", "rowan", "cherry"]
+	var placed_mix := 0
+	for i in mix_species.size():
+		var want: int = 112 if i < 8 else 104
+		placed_mix += TreePlacement.place_trees(f_mix, want, mix_species[i], BASE_UTC, "mix_" + mix_species[i]).size()
+	t.eq(placed_mix, 1000, "1000 mixed 9-species trees placed")
+	var mix_view := ForestView.new()
+	add_child_safe(mix_view)
+	var info_mix: Dictionary = mix_view.sync_from_state(f_mix, BASE_UTC + 30 * DAY)
+	t.eq(int(info_mix.get("tree_count", 0)), 1000, "1000 mixed visual trees")
+	t.eq(int(ForestView.MAX_DRAW_CALLS), 70, "ForestView draw-call budget is 70")
+	t.check(int(info_mix.get("draw_calls_estimate", 999)) <= 70, "9-species 1000 trees draw calls <=70 (got %d)" % int(info_mix.get("draw_calls_estimate", 999)))
+	t.check(int(info_mix.get("tree_batches", 999)) <= 54, "9-species tree batches <=54 (got %d)" % int(info_mix.get("tree_batches", 999)))
+	t.check(int(info_mix.get("triangles", 999999)) <= 180000, "9-species 1000 trees total tris <=180k (got %d)" % int(info_mix.get("triangles", 999999)))
+	t.check(int(info_mix.get("triangles_trees", 999999)) <= 120000, "9-species tree tris <=120k (got %d)" % int(info_mix.get("triangles_trees", 999999)))
+	t.check(bool(info_mix.get("within_budget", false)), "9-species 1000 trees within_budget true")
+	var mix_counts: Dictionary = info_mix.get("species_counts", {})
+	var mix_sum := 0
+	for sp in mix_species:
+		var sp_count := int(mix_counts.get(sp, 0))
+		t.check(sp_count > 0, "9-species counts include %s (%d)" % [sp, sp_count])
+		mix_sum += sp_count
+	t.eq(mix_sum, 1000, "9-species species_counts sum to 1000")
+	mix_view.free()
 
 
 static func add_child_safe(node: Node) -> void:

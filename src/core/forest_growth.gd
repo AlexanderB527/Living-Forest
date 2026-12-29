@@ -7,7 +7,17 @@ const GROWTH_DAYS := 7.0
 const DAY_MS := 86_400_000
 const FULL_AGE_MS := 604_800_000 # 7 * DAY_MS
 const SPROUT_BASE_SCALE := 0.28
-const BASE_SCALES := {"pine": 1.0, "oak": 1.1, "birch": 0.95}
+const BASE_SCALES := {
+	"pine": 1.0,
+	"spruce": 1.05,
+	"oak": 1.1,
+	"birch": 0.95,
+	"maple": 1.05,
+	"willow": 0.92,
+	"larch": 1.02,
+	"rowan": 0.82,
+	"cherry": 0.90,
+}
 
 
 static func age_ms(planted_utc_ms: int, now_utc_ms: int, floor_ms: int = 0) -> int:

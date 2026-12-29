@@ -71,6 +71,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\test-acceptance.ps1
 4. Проверить `GET /repos/AlexanderB527/Living-Forest/releases/tags/vX.Y.Z` и `GET .../releases/{id}/assets`: тег, имя ассета, размер и SHA-256 совпадают.
 5. Внести фактические URL релиза/ассета в `CHANGELOG.md`/`docs/RELEASES.md` (или в отчёт релиза).
 
+## Релиз v0.3.0 (2026-12-29) — тестовая 1 мин на главной и все 9 пород деревьев
+
+- Тег: `v0.3.0`, ветка `main`, репозиторий public.
+- Release: `https://github.com/AlexanderB527/Living-Forest/releases/tag/v0.3.0`.
+- Ассет: `living-forest-debug-0.3.0.apk`.
+- Размер: **173 288 118 байт**.
+- SHA-256: `84DB86A72F3B6C5CC1D1D3048C3AAB77590BC1828E0FCA0D5B060D3B7AD6A3D9`.
+- Package: `com.livingforest.app`, `versionName=0.3.0`, `versionCode=6`, `minSdk=24`, `targetSdk=34`, `arm64-v8a` + `x86_64`; debug-подпись v2 (тот же сертификат `7ec1c73f…`), `mobile`/Vulkan; разрешения без изменений: `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `INTERNET` (только проверка/загрузка обновлений с GitHub), `REQUEST_INSTALL_PACKAGES`; без storage/`ACCESS_NETWORK_STATE`.
+- Содержимое: тестовая длительность 60 000 мс на главной — чип `Duration1Test` «1 мин · тест» (не персистится, обычные пресеты 15/25/50/90 и R01@1 без изменений; 1 мин → 0 растений, remainder +60 000) + кнопка `StartTestFocusButton` в настройках; все 9 пород (`pine, spruce, oak, birch, maple, willow, larch, rowan, cherry`) в ядре/валидации/бэкапах/размещении/росте, 6 новых процедурных low-poly 3D-моделей (3 варианта, LOD0 ≤260 / LOD1 ≤60 tris, палитры `LFPalette`, саженцы), `TreeMeshLibrary`/`ForestBatches` до 54 батчей, `ForestView.MAX_DRAW_CALLS=70`, showcase без изменений (7 деревьев 3/2/2); 9 карточек пород на главной и 9 опций 3×3 в настройках, выбор сохраняется в `selected_species`.
+- Проверки: unit 165611 PASS (exit 0), smoke PASS, `test_ui_flow` 187, `test_diorama` 457, `test_stats_settings` 175, `test_update_layout` 46, acceptance 61 PASS / 0 FAIL / 3 BLOCKED (`F07-android`, `F10-android`, `D01-device`); `build-android.ps1 -CheckOnly` OK. Реальное устройство/эмулятор не проверялись (`adb devices` пусто).
+- Обновление и совместимость: `versionCode 6 > 5`, SemVer `0.3.0` — автообновление v0.2.x обнаружит релиз через `/releases/latest` (public) и установит APK поверх с сохранением данных. Формат `state.json`/`living-forest-backup` не менялся; старые сохранения/бэкапы 3 видов валидны; APK v0.2.x не примет новые виды (строгая валидация) — откат версии после появления новых видов не поддерживается.
+
 ## Релиз v0.2.3 (2026-12-29) — исправление настроек/обновления
 
 - Тег: `v0.2.3`, ветка `main`, репозиторий public.

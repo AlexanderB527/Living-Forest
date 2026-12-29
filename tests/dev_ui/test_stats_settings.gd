@@ -110,6 +110,8 @@ func _test_ui_format() -> void:
 	_expect(UIFmtScript.percent(0.8333) == "83%", "percent(83%)")
 	_expect(UIFmtScript.percent(1.25) == "125%", "percent(125%)")
 	_expect(UIFmtScript.species_name("pine") == "Сосна" and UIFmtScript.species_name("oak") == "Дуб" and UIFmtScript.species_name("birch") == "Берёза", "species labels")
+	_expect(UIFmtScript.species_name("spruce") == "Ель" and UIFmtScript.species_name("maple") == "Клён" and UIFmtScript.species_name("willow") == "Ива" and UIFmtScript.species_name("larch") == "Лиственница" and UIFmtScript.species_name("rowan") == "Рябина" and UIFmtScript.species_name("cherry") == "Вишня", "six new species labels")
+	_expect(UIFmtScript.SPECIES_IDS == FocusSession.SPECIES, "UIFmt species ids must match FocusSession canonical order")
 	_expect(UIFmtScript.date_time_label(0, 0, true) == "01.01.1970 00:00", "date_time_label epoch")
 	_expect(UIFmtScript.date_time_label(0, 180, false) == "01.01 03:00", "date_time_label offset")
 
@@ -522,7 +524,7 @@ func _test_backup_flow() -> void:
 	_expect((settings.find_child("ImportWarningLabel", true, false) as Label).text.contains("будет заменено"), "import warning about replacement shown")
 	var summary_text: String = settings.get_import_summary_text()
 	_expect(summary_text.contains("Сессий: 1") and summary_text.contains("Деревьев: 1"), "import preview summary must show counts: %s" % summary_text)
-	_expect(summary_text.contains("Версия приложения: 0.2.3") and summary_text.contains("Экспортировано:"), "import preview shows version/date")
+	_expect(summary_text.contains("Версия приложения: 0.3.0") and summary_text.contains("Экспортировано:"), "import preview shows version/date")
 	_expect(summary_text.contains("завершено 1") and summary_text.contains("отменено 0"), "import preview shows completed/cancelled breakdown")
 	_press(settings.find_child("ImportCancelButton", true, false))
 	await process_frame

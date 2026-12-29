@@ -4,6 +4,14 @@ extends RefCounted
 ## состояния (вызывается ForestView.sync_from_state), не каждый кадр. LOD0 — кольца <=4, LOD1 — внешние/молодые.
 
 const TreeMeshLibraryScript = preload("res://src/forest/visual/tree_mesh_library.gd")
+const SPECIES := ["pine", "spruce", "oak", "birch", "maple", "willow", "larch", "rowan", "cherry"]
+
+
+static func empty_species_counts() -> Dictionary:
+	var counts := {}
+	for id in SPECIES:
+		counts[id] = 0
+	return counts
 
 
 static func apply(root: Node3D, tree_dicts: Array, forest: Dictionary, now_utc_ms: int, material: Material) -> Dictionary:
@@ -13,14 +21,14 @@ static func apply(root: Node3D, tree_dicts: Array, forest: Dictionary, now_utc_m
 	var version: int = int(forest.get("generator_version", ForestConfig.GENERATOR_VERSION))
 	var now_ms: int = now_utc_ms if now_utc_ms > 0 else int(Time.get_unix_time_from_system() * 1000.0)
 	var batches := {}
-	var species_counts := {"pine": 0, "oak": 0, "birch": 0}
+	var species_counts := empty_species_counts()
 
 	for raw in tree_dicts:
 		if typeof(raw) != TYPE_DICTIONARY:
 			continue
 		var tree: Dictionary = raw
 		var species: String = str(tree.get("species", "pine"))
-		if not ["pine", "oak", "birch"].has(species):
+		if not SPECIES.has(species):
 			species = "pine"
 		var x: float = float(tree.get("x", 0.0))
 		var z: float = float(tree.get("z", 0.0))

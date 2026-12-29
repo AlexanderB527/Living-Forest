@@ -73,6 +73,7 @@ func _run() -> void:
 	await _test_lifecycle_resume_and_bridge_fallback()
 	await _test_android_clock()
 	await _test_format_mmss()
+	await _test_one_minute_chip_and_all_species()
 	if _failures.is_empty():
 		print("UI TEST PASS: %d checks passed." % _checks)
 		quit(0)
@@ -422,6 +423,131 @@ func _test_android_clock() -> void:
 	var live_clock = AndroidClock.new(live)
 	_expect(live_clock.mono_ms() == 123456, "AndroidClock must use plugin elapsedRealtime when available")
 	_expect(live_clock.boot_id() == "boot-xyz", "AndroidClock must use plugin boot_id when available")
+
+
+func _test_one_minute_chip_and_all_species() -> void:
+	var clock := TestClock.new()
+	clock.utc_value = int(Time.get_unix_time_from_datetime_dict({"year": 2026, "month": 1, "day": 15, "hour": 9, "minute": 0, "second": 0})) * 1000
+	clock.mono_value = 10000
+	var bridge := FakeBridge.new()
+	bridge.available = true
+	bridge.permission = true
+	bridge.status = "scheduled_exact"
+	var dir := _dir_for("testchip")
+	var main := _make_app(clock, dir, bridge)
+	await process_frame
+	await process_frame
+	var ui = main.get_node("UI")
+	var home: Control = main.get_node("UI/Screen")
+	var focus: Control = main.get_node("UI/FocusScreen")
+	var complete: Control = main.get_node("UI/CompleteScreen")
+	var settings: Control = main.get_node("UI/SettingsScreen")
+	var canonical := ["pine", "spruce", "oak", "birch", "maple", "willow", "larch", "rowan", "cherry"]
+	var labels := {"pine": "Сосна", "spruce": "Ель", "oak": "Дуб", "birch": "Берёза", "maple": "Клён", "willow": "Ива", "larch": "Лиственница", "rowan": "Рябина", "cherry": "Вишня"}
+	var species_list: Array = ui.controller.get_snapshot().get("species_list", [])
+	_expect(species_list == canonical, "controller must expose all 9 species in canonical order, got %s" % str(species_list))
+	_expect(home.find_children("Species_*", "Button", true, false).size() == 9, "home must show all 9 species cards")
+	for species in canonical:
+		var card := home.find_child("Species_%s" % species, true, false) as Button
+		_expect(card != null and not card.disabled and card.visible, "home card %s must be enabled/visible (no locks)" % species)
+		if card == null:
+			continue
+		var preview := card.find_child("Preview", true, false)
+		_expect(preview != null and str(preview.get("species_id")) == species, "home card %s must embed 3D preview" % species)
+		var name_label := card.find_child("Name", true, false) as Label
+		_expect(name_label != null and name_label.text == str(labels[species]), "home card %s label must be %s" % [species, str(labels[species])])
+
+	# Test duration chip: present in the duration row, labels intact, fits the panel.
+	var chip_test := home.find_child("Duration1Test", true, false) as Button
+	_expect(chip_test != null and chip_test.text == "1 мин · тест", "home must show the '1 мин · тест' chip")
+	_expect(chip_test != null and chip_test.size.y >= 96.0 and chip_test.size.x > 40.0, "test chip must keep a 96px touch target")
+	for minutes in [15, 25, 50, 90]:
+		var chip := home.find_child("Duration%d" % minutes, true, false) as Button
+		_expect(chip != null and chip.text == "%d мин" % minutes, "preset chip %d keeps its label" % minutes)
+	var duration_row := home.find_child("DurationRow", true, false) as Control
+	var panel := home.find_child("FocusSetupPanel", true, false) as Control
+	_expect(duration_row != null and panel != null and duration_row.get_child_count() == 5, "duration row must contain 4 presets + test chip")
+	if duration_row != null and panel != null:
+		_expect(duration_row.get_global_rect().end.x <= panel.get_global_rect().end.x + 0.5 and duration_row.get_global_rect().position.x >= panel.get_global_rect().position.x - 0.5, "duration row must fit inside the setup panel")
+
+	# Selecting the test chip is ephemeral: only species persists; saved preset stays 25/5.
+	_press(chip_test)
+	_press(home.find_child("Species_willow", true, false))
+	await process_frame
+	_expect(home.selected_minutes == 1 and home.selected_species == "willow", "test chip selects 1 minute and willow")
+	var cfg: Dictionary = ui.controller.get_settings()
+	_expect(int(cfg.get("focus_duration_ms", 0)) == 25 * MIN and int(cfg.get("rest_duration_ms", 0)) == 5 * MIN, "test chip must not overwrite saved focus/rest preset")
+	_expect(str(cfg.get("selected_species", "")) == "willow", "species choice with test chip must persist")
+	var rest_hint := home.find_child("RestHint", true, false) as Label
+	_expect(rest_hint.text.contains("Ива") and rest_hint.text.contains("отдых 5 мин"), "rest hint must show selected species and 5 min rest, got %s" % rest_hint.text)
+
+	# Start 1-minute focus: 60000 ms, growth 0 -> 50 -> 100%.
+	_press(home.find_child("StartButton", true, false))
+	await process_frame
+	await process_frame
+	var snapshot: Dictionary = ui.controller.get_snapshot()
+	_expect(_state(ui) == "focusing" and int(snapshot.get("planned_ms", 0)) == MIN, "test chip must start a 60000 ms session")
+	_expect(focus.visible and not home.visible, "1-min focus must open the focus screen")
+	var timer := focus.find_child("Timer", true, false) as Label
+	var growth := focus.find_child("GrowthLabel", true, false) as Label
+	var progress := focus.find_child("FocusProgress", true, false) as ProgressBar
+	var sapling := focus.find_child("Sapling", true, false)
+	_expect(timer != null and timer.text == "01:00", "timer must show 01:00 at start, got %s" % (timer.text if timer else "<null>"))
+	_expect(growth != null and growth.text == "Рост: 0%", "growth must be 0% at start")
+	_expect(sapling != null and str(sapling.get("species_id")) == "willow", "focus sapling must use selected species willow")
+
+	clock.advance(30000)
+	ui._process(0.3)
+	await process_frame
+	_expect(_state(ui) == "focusing", "1-min session still focusing at 30s")
+	_expect(timer != null and timer.text == "00:30", "timer must show 00:30 at half of 1-min focus")
+	_expect(growth != null and growth.text == "Рост: 50%", "sapling growth must be 50%% at 30s, got %s" % (growth.text if growth else "<null>"))
+	_expect(progress != null and absf(progress.value - 50.0) < 0.01, "progress bar must be 50% at 30s")
+	_expect(sapling != null and absf(float(sapling.get("growth")) - lerpf(0.08, 1.0, 0.5)) < 0.01, "3D sapling scale must interpolate at 50%")
+
+	clock.advance(30000)
+	ui._process(0.3)
+	await process_frame
+	await process_frame
+	_expect(_state(ui) == "completed", "1-min session must complete at 60s")
+	_expect(complete.visible and not focus.visible, "completion screen must show after 1-min focus")
+	_expect((complete.find_child("Minutes", true, false) as Label).text == "1 мин", "completion must show 1 min")
+	var grown := complete.find_child("GrownSapling", true, false)
+	_expect(grown != null and str(grown.get("species_id")) == "willow" and absf(float(grown.get("growth")) - 1.0) < 0.001, "completion preview must show fully grown willow")
+	_expect((complete.find_child("SpeciesName", true, false) as Label).text == "Ива", "completion must show willow label")
+	var after: Dictionary = ui.controller.get_snapshot()
+	_expect(int(after.get("reward_remainder_ms", 0)) == MIN, "R01: 1 min adds 60000 ms remainder")
+	_expect(_trees(ui) == 0, "R01: 1 min yields 0 trees")
+	var history := _history(ui)
+	_expect(history.size() == 1 and int(history[0].get("successful_ms", 0)) == MIN, "1-min completed session counts 1 successful minute")
+	var cfg_after: Dictionary = ui.controller.get_settings()
+	_expect(int(cfg_after.get("focus_duration_ms", 0)) == 25 * MIN and int(cfg_after.get("rest_duration_ms", 0)) == 5 * MIN, "saved preset must stay 25/5 after test completion")
+
+	# Settings: all 9 species options, test-focus button retained, selection syncs back to home.
+	_press(complete.find_child("CompleteHomeButton", true, false))
+	await process_frame
+	_expect(home.selected_minutes == 25 and home.selected_species == "willow", "returning home after 1-min test must restore saved 25-min preset, got %d min" % home.selected_minutes)
+	_press(home.find_child("NavSettings", true, false))
+	await process_frame
+	await process_frame
+	_expect(settings.visible, "settings must open")
+	for species in canonical:
+		var opt := settings.find_child("SpeciesOption_%s" % species, true, false) as Button
+		_expect(opt != null and not opt.disabled and opt.visible and opt.text == str(labels[species]), "settings species option %s must exist with label %s" % [species, str(labels[species])])
+	var test_button := settings.find_child("StartTestFocusButton", true, false) as Button
+	_expect(test_button != null and not test_button.disabled, "settings test focus button must remain")
+	_press(settings.find_child("SpeciesOption_cherry", true, false))
+	await process_frame
+	_expect(str(ui.controller.get_settings().get("selected_species", "")) == "cherry", "settings species choice must persist")
+	_expect(home.selected_species == "cherry", "home species must sync from settings")
+	_expect(home.selected_minutes == 25, "home must return to saved 25-min preset after test (not persisted)")
+	_press(test_button)
+	await process_frame
+	await process_frame
+	_expect(_state(ui) == "focusing" and int(ui.controller.get_snapshot().get("planned_ms", 0)) == MIN, "settings test button must start 60000 ms session")
+	_expect(focus.visible and str(focus.find_child("Sapling", true, false).get("species_id")) == "cherry", "settings test focus must show selected cherry species")
+	await _free_app(main)
+	_cleanup_dir(dir)
 
 
 func _test_format_mmss() -> void:

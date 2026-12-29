@@ -12,6 +12,8 @@ signal session_cancelled(result: Dictionary)
 signal rest_changed(rest)
 signal notification_warning(code: String)
 
+const TEST_DURATION_MS := 60_000
+
 var fsm: FocusFsm
 var clock
 var repository: ForestRepository
@@ -342,11 +344,14 @@ func start_focus(species = "", duration_ms = 0, category_id = "") -> Dictionary:
 	sess.boot_id = boot
 	sess.reward_policy_version = RewardPolicy.VERSION
 
-	var begin_result: Dictionary = repository.begin_session(sess.to_dict(), {
+	# Тестовая 1-минутная сессия не должна подменять сохранённый пресет длительности.
+	var settings_patch := {
 		"selected_species": sess.species,
 		"selected_category_id": clean_category,
-		"focus_duration_ms": planned,
-	})
+	}
+	if planned != TEST_DURATION_MS:
+		settings_patch["focus_duration_ms"] = planned
+	var begin_result: Dictionary = repository.begin_session(sess.to_dict(), settings_patch)
 	if not begin_result.ok:
 		if fsm.state == FocusFsm.REST_FINISHED:
 			# Отдых уже снят, но сессия не началась: остаёмся в rest_finished без активного таймера.
